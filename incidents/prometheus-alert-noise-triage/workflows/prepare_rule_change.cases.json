@@ -1,0 +1,117 @@
+[
+  {
+    "name": "ok demote: severity warning becomes info on one rule only",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "CheckoutLatencyHigh",
+      "change": "demote",
+      "old_text": "groups:\n- name: checkout\n  rules:\n  - alert: CheckoutLatencyHigh\n    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.9\n    labels:\n      severity: warning\n  - alert: CheckoutDown\n    expr: up{job=\"checkout\"} == 0\n    for: 5m\n    labels:\n      severity: critical\n",
+      "path": "monitoring/prod-us/checkout-rules.yaml",
+      "reached_end": true,
+      "to_severity": "info",
+      "total_lines": 12
+    },
+    "overrides": {}
+  },
+  {
+    "name": "ok insert: rule without for gets for 10m after the alert line",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "CheckoutLatencyHigh",
+      "change": "lengthen_for",
+      "old_text": "groups:\n- name: checkout\n  rules:\n  - alert: CheckoutLatencyHigh\n    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.9\n    labels:\n      severity: warning\n  - alert: CheckoutDown\n    expr: up{job=\"checkout\"} == 0\n    for: 5m\n    labels:\n      severity: critical\n",
+      "path": "monitoring/prod-us/checkout-rules.yaml",
+      "reached_end": true,
+      "total_lines": 12
+    },
+    "overrides": {},
+    "expect": {
+      "verdict": "ok",
+      "old_lines": 12,
+      "new_lines": 13,
+      "before": "",
+      "after": "    for: 10m"
+    }
+  },
+  {
+    "name": "ok: 300-line file, rule at line 249, for 15m becomes 30m, 300 lines kept",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "WorkerQueueBacklog",
+      "change": "lengthen_for",
+      "old_text": "groups:\n- name: worker\n  rules:\n  - alert: R00\n    expr: rate(r00_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R01\n    expr: rate(r01_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R02\n    expr: rate(r02_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R03\n    expr: rate(r03_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R04\n    expr: rate(r04_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R05\n    expr: rate(r05_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R06\n    expr: rate(r06_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R07\n    expr: rate(r07_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R08\n    expr: rate(r08_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R09\n    expr: rate(r09_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R10\n    expr: rate(r10_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R11\n    expr: rate(r11_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R12\n    expr: rate(r12_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R13\n    expr: rate(r13_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R14\n    expr: rate(r14_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R15\n    expr: rate(r15_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R16\n    expr: rate(r16_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R17\n    expr: rate(r17_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R18\n    expr: rate(r18_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R19\n    expr: rate(r19_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R20\n    expr: rate(r20_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R21\n    expr: rate(r21_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R22\n    expr: rate(r22_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R23\n    expr: rate(r23_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R24\n    expr: rate(r24_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R25\n    expr: rate(r25_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R26\n    expr: rate(r26_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R27\n    expr: rate(r27_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R28\n    expr: rate(r28_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R29\n    expr: rate(r29_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R30\n    expr: rate(r30_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R31\n    expr: rate(r31_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R32\n    expr: rate(r32_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R33\n    expr: rate(r33_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R34\n    expr: rate(r34_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R35\n    expr: rate(r35_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R36\n    expr: rate(r36_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R37\n    expr: rate(r37_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R38\n    expr: rate(r38_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R39\n    expr: rate(r39_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R40\n    expr: rate(r40_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R41\n    expr: rate(r41_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R42\n    expr: rate(r42_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R43\n    expr: rate(r43_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R44\n    expr: rate(r44_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R45\n    expr: rate(r45_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R46\n    expr: rate(r46_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R47\n    expr: rate(r47_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R48\n    expr: rate(r48_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: WorkerQueueBacklog\n    expr: worker_queue_depth > 500\n    for: 15m\n    labels:\n      severity: warning\n    annotations:\n      summary: queue backlog\n  - alert: R49\n    expr: rate(r49_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R50\n    expr: rate(r50_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R51\n    expr: rate(r51_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R52\n    expr: rate(r52_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R53\n    expr: rate(r53_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R54\n    expr: rate(r54_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R55\n    expr: rate(r55_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R56\n    expr: rate(r56_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R57\n    expr: rate(r57_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n",
+      "path": "monitoring/prod-us/worker-rules.yaml",
+      "reached_end": true,
+      "total_lines": 300
+    },
+    "overrides": {}
+  },
+  {
+    "name": "ok threshold: 0.9 becomes 0.95 only when a person named 0.95 in the thread",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "CheckoutLatencyHigh",
+      "change": "threshold",
+      "old_text": "groups:\n- name: checkout\n  rules:\n  - alert: CheckoutLatencyHigh\n    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.9\n    labels:\n      severity: warning\n  - alert: CheckoutDown\n    expr: up{job=\"checkout\"} == 0\n    for: 5m\n    labels:\n      severity: critical\n",
+      "path": "monitoring/prod-us/checkout-rules.yaml",
+      "reached_end": true,
+      "threshold_from": "0.9",
+      "threshold_to": "0.95",
+      "total_lines": 12
+    },
+    "overrides": {},
+    "expect": {
+      "verdict": "ok",
+      "old_lines": 12,
+      "new_lines": 12,
+      "after": "    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.95"
+    }
+  },
+  {
+    "name": "refuse: demote to critical is never offered",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "CheckoutLatencyHigh",
+      "change": "demote",
+      "old_text": "groups:\n- name: checkout\n  rules:\n  - alert: CheckoutLatencyHigh\n    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.9\n    labels:\n      severity: warning\n  - alert: CheckoutDown\n    expr: up{job=\"checkout\"} == 0\n    for: 5m\n    labels:\n      severity: critical\n",
+      "path": "monitoring/prod-us/checkout-rules.yaml",
+      "reached_end": true,
+      "to_severity": "critical",
+      "total_lines": 12
+    },
+    "overrides": {}
+  },
+  {
+    "name": "refuse, truncated read: 200 of 300 lines passed, the rule after line 200 is missing",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "WorkerQueueBacklog",
+      "change": "lengthen_for",
+      "old_text": "groups:\n- name: worker\n  rules:\n  - alert: R00\n    expr: rate(r00_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R01\n    expr: rate(r01_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R02\n    expr: rate(r02_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R03\n    expr: rate(r03_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R04\n    expr: rate(r04_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R05\n    expr: rate(r05_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R06\n    expr: rate(r06_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R07\n    expr: rate(r07_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R08\n    expr: rate(r08_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R09\n    expr: rate(r09_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R10\n    expr: rate(r10_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R11\n    expr: rate(r11_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R12\n    expr: rate(r12_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R13\n    expr: rate(r13_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R14\n    expr: rate(r14_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R15\n    expr: rate(r15_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R16\n    expr: rate(r16_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R17\n    expr: rate(r17_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R18\n    expr: rate(r18_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R19\n    expr: rate(r19_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R20\n    expr: rate(r20_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R21\n    expr: rate(r21_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R22\n    expr: rate(r22_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R23\n    expr: rate(r23_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R24\n    expr: rate(r24_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R25\n    expr: rate(r25_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R26\n    expr: rate(r26_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R27\n    expr: rate(r27_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R28\n    expr: rate(r28_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R29\n    expr: rate(r29_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R30\n    expr: rate(r30_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R31\n    expr: rate(r31_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R32\n    expr: rate(r32_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R33\n    expr: rate(r33_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R34\n    expr: rate(r34_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R35\n    expr: rate(r35_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R36\n    expr: rate(r36_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R37\n    expr: rate(r37_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R38\n    expr: rate(r38_err[5m]) > 1\n    for: 5m\n    labels:\n      severity: warning\n  - alert: R39\n    expr: rate(r39_err[5m]) > 1\n",
+      "path": "monitoring/prod-us/worker-rules.yaml",
+      "reached_end": true,
+      "total_lines": 300
+    },
+    "overrides": {}
+  },
+  {
+    "name": "refuse_verify, size check: inserting for 10m grows a file at the byte limit past it",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "alertname": "CheckoutLatencyHigh",
+      "change": "lengthen_for",
+      "max_bytes": 284,
+      "old_text": "groups:\n- name: checkout\n  rules:\n  - alert: CheckoutLatencyHigh\n    expr: histogram_quantile(0.95, rate(checkout_seconds_bucket[5m])) > 0.9\n    labels:\n      severity: warning\n  - alert: CheckoutDown\n    expr: up{job=\"checkout\"} == 0\n    for: 5m\n    labels:\n      severity: critical\n",
+      "path": "monitoring/prod-us/checkout-rules.yaml",
+      "reached_end": true,
+      "total_lines": 12
+    },
+    "overrides": {},
+    "expect": {
+      "verdict": "refuse",
+      "reasons": [
+        "the new text failed the check: 13 lines against 12 plus 1, 297 bytes against the limit of 284, change inside the rule true"
+      ]
+    }
+  }
+]

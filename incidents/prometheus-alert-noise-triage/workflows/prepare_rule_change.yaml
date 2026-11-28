@@ -1,0 +1,205 @@
+format: 1
+name: prepare_rule_change
+title: Build and check a one-line change to one alert rule file
+description: >-
+  Pure compute, no reads and no writes. The agent passes the complete text of
+  one Prometheus rule file from the rule repository (read in pages to the end), the line
+  count the reads returned, the alert name and the change. The workflow
+  refuses unless the reads reached the end of the file, the text has the
+  same line count as the reads, the file is at most 64 KiB, and the line
+  alert: <alertname> occurs exactly once. It then changes one line of that
+  rule only: lengthen_for sets for: to the larger of twice the current for:
+  and min_for_minutes (never lower; inserted after the alert line when the
+  rule has none), demote sets severity: to to_severity (never critical or
+  page), threshold replaces threshold_from with threshold_to at the end of
+  the one comparison line that holds it. It then checks that the new text
+  has the old line count (plus 1 for an insert), is at most max_bytes, keeps every line before the
+  rule unchanged and changes a line inside this rule only, and returns the
+  new content for vcs_propose_change with both line counts and the before
+  and after lines.
+inputs:
+  type: object
+  required: [alertname, path, change, old_text, total_lines, reached_end]
+  properties:
+    alertname: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_:]{0,199}$'}
+    path: {type: string, pattern: '^[A-Za-z0-9_./-]{1,300}$', description: Repository path of the rule file.}
+    change: {type: string, enum: [lengthen_for, demote, threshold]}
+    old_text: {type: string, maxLength: 70000, pattern: '^(?s).*$', description: The whole file as the paged reads returned it.}
+    total_lines: {type: integer, minimum: 1, maximum: 50000, description: The number of the last line the reads returned.}
+    reached_end: {type: boolean, description: True only when the last read said the end of the file was reached.}
+    to_severity: {type: string, pattern: '^[a-z]{1,20}$', description: For demote the severity value that routes to a ticket.}
+    threshold_from: {type: string, pattern: '^[0-9][0-9.eE+-]{0,29}$', description: For threshold the current value as the rule writes it.}
+    threshold_to: {type: string, pattern: '^[0-9][0-9.eE+-]{0,29}$', description: For threshold the value a person named in the thread.}
+    min_for_minutes: {type: integer, minimum: 1, maximum: 120, description: Floor of the new for. Default 10.}
+    max_bytes: {type: integer, minimum: 64, maximum: 65536, description: Most bytes the file may have before and after the change. It can only tighten the 64 KiB vcs_propose_change writes. Default 65536.}
+outputs:
+  type: object
+  required: [verdict, reasons]
+  properties:
+    verdict: {type: string, enum: [ok, refuse]}
+    reasons: {type: array, items: {type: string}}
+    content: {type: string}
+    path: {type: string}
+    old_lines: {type: integer}
+    new_lines: {type: integer}
+    before: {type: string}
+    after: {type: string}
+steps:
+  - id: cfg
+    name: Read checks and defaults
+    compute: >-
+      ${{ {
+      "n_old": size(inputs.old_text.split("\n")) - (inputs.old_text.endsWith("\n") ? 1 : 0),
+      "bytes_old": size(bytes(inputs.old_text)),
+      "anchor": "alert: " + inputs.alertname + "\n",
+      "min_s": (has(inputs.min_for_minutes) ? int(inputs.min_for_minutes) : 10) * 60,
+      "max_b": has(inputs.max_bytes) ? int(inputs.max_bytes) : 65536
+      } }}
+    output_schema:
+      type: object
+      required: [n_old, bytes_old, anchor, min_s, max_b]
+      properties:
+        max_b: {type: integer}
+        n_old: {type: integer}
+        bytes_old: {type: integer}
+        anchor: {type: string}
+        min_s: {type: integer}
+  - id: read_check
+    name: Was the whole file read
+    compute: >-
+      ${{ (!inputs.reached_end ? ["the reads did not reach the end of the file: read it to the end before any change"] : [])
+      + (steps.cfg.output.n_old != int(inputs.total_lines) ? ["the text has " + string(steps.cfg.output.n_old) + " lines but the reads returned " + string(inputs.total_lines) + ": a page is missing"] : [])
+      + (steps.cfg.output.bytes_old > steps.cfg.output.max_b ? ["the file is " + string(steps.cfg.output.bytes_old) + " bytes, over the limit of " + string(steps.cfg.output.max_b) + " bytes"] : [])
+      + (size(inputs.old_text.split(steps.cfg.output.anchor)) != 2 ? ["the line alert: " + inputs.alertname + " occurs " + string(size(inputs.old_text.split(steps.cfg.output.anchor)) - 1) + " times, not exactly once"] : []) }}
+    output_schema:
+      type: array
+      items: {type: string}
+  - id: refuse_read
+    if: '${{ size(steps.read_check.output) > 0 }}'
+    return:
+      verdict: refuse
+      reasons: '${{ steps.read_check.output }}'
+      path: '${{ inputs.path }}'
+      old_lines: '${{ steps.cfg.output.n_old }}'
+  - id: rule
+    name: Split the file around the rule
+    compute: >-
+      ${{ {
+      "head": inputs.old_text.split(steps.cfg.output.anchor)[0] + steps.cfg.output.anchor,
+      "tail": inputs.old_text.split(steps.cfg.output.anchor)[1],
+      "indent": "                ".substring(0, size(inputs.old_text.split(steps.cfg.output.anchor)[0].substring(inputs.old_text.split(steps.cfg.output.anchor)[0].lastIndexOf("\n") + 1)) > 16 ? 16 : size(inputs.old_text.split(steps.cfg.output.anchor)[0].substring(inputs.old_text.split(steps.cfg.output.anchor)[0].lastIndexOf("\n") + 1)))
+      } }}
+    output_schema:
+      type: object
+      required: [head, tail, indent]
+      properties:
+        head: {type: string}
+        tail: {type: string}
+        indent: {type: string}
+  - id: ends
+    name: Where the next rule or group starts after this rule
+    compute: '${{ [steps.rule.output.tail.indexOf("- alert:"), steps.rule.output.tail.indexOf("- record:"), steps.rule.output.tail.indexOf("- name:"), size(steps.rule.output.tail)].filter(x, x >= 0) }}'
+    output_schema:
+      type: array
+      items: {type: integer}
+  - id: block
+    name: The lines of this rule
+    compute: '${{ steps.rule.output.tail.substring(0, steps.ends.output.filter(x, steps.ends.output.all(y, x <= y))[0]).split("\n") }}'
+    output_schema:
+      type: array
+      items: {type: string}
+  - id: edit
+    name: The one line to change
+    compute: >-
+      ${{ inputs.change == "lengthen_for" ? (
+          steps.block.output.exists(l, l.matches("^\\s*for:")) && !steps.block.output.exists(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$")) ? {"ok": false, "why": "the rule's for: is not a plain duration like 15m", "old": "", "new": "", "insert": false}
+          : steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$")).size() > 1 ? {"ok": false, "why": "the rule has more than one for: line", "old": "", "new": "", "insert": false}
+          : steps.block.output.exists(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$")) ? {"ok": true, "why": "", "insert": false,
+              "old": steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$"))[0],
+              "new": steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$"))[0].substring(0, steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$"))[0].indexOf("for:")) + "for: " + string((2 * duration(steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$"))[0].trim().substring(4).trim()).getSeconds() > steps.cfg.output.min_s ? 2 * duration(steps.block.output.filter(l, l.matches("^\\s*for:\\s*([0-9]+[smh])+\\s*$"))[0].trim().substring(4).trim()).getSeconds() : steps.cfg.output.min_s) / 60) + "m"}
+          : {"ok": true, "why": "", "insert": true, "old": "", "new": steps.rule.output.indent + "for: " + string(steps.cfg.output.min_s / 60) + "m"})
+        : inputs.change == "demote" ? (
+          !has(inputs.to_severity) || inputs.to_severity == "critical" || inputs.to_severity == "page" ? {"ok": false, "why": "demote needs to_severity, a ticket route that is not critical or page", "old": "", "new": "", "insert": false}
+          : steps.block.output.filter(l, l.matches("^\\s*severity:\\s*\"?[A-Za-z]+\"?\\s*$")).size() != 1 ? {"ok": false, "why": "the rule does not have exactly one plain severity: label", "old": "", "new": "", "insert": false}
+          : steps.block.output.filter(l, l.matches("^\\s*severity:\\s*\"?[A-Za-z]+\"?\\s*$"))[0].trim().substring(9).trim().replace("\"", "") == inputs.to_severity ? {"ok": false, "why": "severity is already " + inputs.to_severity, "old": "", "new": "", "insert": false}
+          : {"ok": true, "why": "", "insert": false,
+              "old": steps.block.output.filter(l, l.matches("^\\s*severity:\\s*\"?[A-Za-z]+\"?\\s*$"))[0],
+              "new": steps.block.output.filter(l, l.matches("^\\s*severity:\\s*\"?[A-Za-z]+\"?\\s*$"))[0].substring(0, steps.block.output.filter(l, l.matches("^\\s*severity:\\s*\"?[A-Za-z]+\"?\\s*$"))[0].indexOf("severity:")) + "severity: " + inputs.to_severity})
+        : (!has(inputs.threshold_from) || !has(inputs.threshold_to) || inputs.threshold_from == inputs.threshold_to ? {"ok": false, "why": "threshold needs threshold_from and a different threshold_to named by a person", "old": "", "new": "", "insert": false}
+          : steps.block.output.filter(l, l.matches("[<>=]=?\\s*" + inputs.threshold_from.replace(".", "\\.").replace("+", "\\+") + "\\s*$")).size() != 1 ? {"ok": false, "why": "the value " + inputs.threshold_from + " is not at the end of exactly one comparison line in the rule", "old": "", "new": "", "insert": false}
+          : {"ok": true, "why": "", "insert": false,
+              "old": steps.block.output.filter(l, l.matches("[<>=]=?\\s*" + inputs.threshold_from.replace(".", "\\.").replace("+", "\\+") + "\\s*$"))[0],
+              "new": steps.block.output.filter(l, l.matches("[<>=]=?\\s*" + inputs.threshold_from.replace(".", "\\.").replace("+", "\\+") + "\\s*$"))[0].substring(0, steps.block.output.filter(l, l.matches("[<>=]=?\\s*" + inputs.threshold_from.replace(".", "\\.").replace("+", "\\+") + "\\s*$"))[0].lastIndexOf(inputs.threshold_from)) + inputs.threshold_to}) }}
+    output_schema:
+      type: object
+      required: [ok, why, old, new, insert]
+      properties:
+        ok: {type: boolean}
+        why: {type: string}
+        old: {type: string}
+        new: {type: string}
+        insert: {type: boolean}
+  - id: refuse_edit
+    if: '${{ !steps.edit.output.ok || (!steps.edit.output.insert && steps.edit.output.old == steps.edit.output.new) }}'
+    return:
+      verdict: refuse
+      reasons: ['${{ steps.edit.output.ok ? "the change would not alter the line" : steps.edit.output.why }}']
+      path: '${{ inputs.path }}'
+      old_lines: '${{ steps.cfg.output.n_old }}'
+  - id: pos
+    name: Where the old line sits, which must be inside this rule
+    compute: >-
+      ${{ {
+      "t": "\n" + steps.rule.output.tail + "\n",
+      "p": steps.edit.output.insert ? -1 : ("\n" + steps.rule.output.tail + "\n").indexOf("\n" + steps.edit.output.old + "\n"),
+      "block_len": steps.ends.output.filter(x, steps.ends.output.all(y, x <= y))[0]
+      } }}
+    output_schema:
+      type: object
+      required: [t, p, block_len]
+      properties:
+        t: {type: string}
+        p: {type: integer}
+        block_len: {type: integer}
+  - id: build
+    name: Build the new file, the old text with that one line changed
+    compute: >-
+      ${{ steps.edit.output.insert ? steps.rule.output.head + steps.edit.output.new + "\n" + steps.rule.output.tail
+      : steps.pos.output.p < 0 ? inputs.old_text
+      : steps.rule.output.head + (steps.pos.output.t.substring(0, steps.pos.output.p) + "\n" + steps.edit.output.new + "\n" + steps.pos.output.t.substring(steps.pos.output.p + size(steps.edit.output.old) + 2)).substring(1, size(steps.pos.output.t) - 1 + size(steps.edit.output.new) - size(steps.edit.output.old)) }}
+    output_schema: {type: string}
+  - id: verify
+    name: Line counts, size, and the change sits inside this rule
+    compute: >-
+      ${{ {
+      "n_new": size(steps.build.output.split("\n")) - (steps.build.output.endsWith("\n") ? 1 : 0),
+      "bytes_new": size(bytes(steps.build.output)),
+      "in_rule": steps.edit.output.insert || (steps.pos.output.p >= 0 && steps.pos.output.p <= steps.pos.output.block_len),
+      "head_kept": steps.build.output.startsWith(steps.rule.output.head)
+      } }}
+    output_schema:
+      type: object
+      required: [n_new, bytes_new, in_rule, head_kept]
+      properties:
+        n_new: {type: integer}
+        bytes_new: {type: integer}
+        in_rule: {type: boolean}
+        head_kept: {type: boolean}
+  - id: refuse_verify
+    if: '${{ steps.verify.output.bytes_new > steps.cfg.output.max_b || !steps.verify.output.in_rule || !steps.verify.output.head_kept || steps.verify.output.n_new != steps.cfg.output.n_old + (steps.edit.output.insert ? 1 : 0) }}'
+    return:
+      verdict: refuse
+      reasons: ['${{ "the new text failed the check: " + string(steps.verify.output.n_new) + " lines against " + string(steps.cfg.output.n_old) + (steps.edit.output.insert ? " plus 1" : "") + ", " + string(steps.verify.output.bytes_new) + " bytes against the limit of " + string(steps.cfg.output.max_b) + ", change inside the rule " + string(steps.verify.output.in_rule) }}']
+      path: '${{ inputs.path }}'
+      old_lines: '${{ steps.cfg.output.n_old }}'
+      new_lines: '${{ steps.verify.output.n_new }}'
+  - id: done
+    return:
+      verdict: ok
+      reasons: ['${{ "one line changed in the rule " + inputs.alertname + ": " + string(steps.cfg.output.n_old) + " lines before, " + string(steps.verify.output.n_new) + " after" }}']
+      content: '${{ steps.build.output }}'
+      path: '${{ inputs.path }}'
+      old_lines: '${{ steps.cfg.output.n_old }}'
+      new_lines: '${{ steps.verify.output.n_new }}'
+      before: '${{ steps.edit.output.old }}'
+      after: '${{ steps.edit.output.new }}'
