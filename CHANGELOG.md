@@ -4,7 +4,7 @@
 
 First release.
 
-Tested: platform spec checks for all six agents, platform skill checks for every new or changed skill except the two shared ones and three of the post-deploy and rightsizing method skills (local checks only), local checks for every file, case M of `deploy_windows` and 3 of 7 cases of `prepare_rule_change` on the generic workflows. Not yet run: the agent tests in `tests/posts.md`, and the remaining workflow cases on the generic workflows.
+Tested: platform spec checks for all six agents, platform skill checks for every skill of the four newer templates and for `post-deploy-watch-values` (`post-deploy-checks`, `release-range`, `rightsizing-checks`, `rightsizing-scout-values` and the two shared skills had local checks only), local checks for every file, case M of `deploy_windows` and 3 of 7 cases of `prepare_rule_change` on the generic workflows. Not yet run: the agent tests in `tests/posts.md`, and the remaining workflow cases on the generic workflows.
 
 - `slack-post-deploy-watch`: new. Workflow `deploy_windows` accepts any image tag shape (for example `main-1a2b3c4` or `v2.4.0`).
 - `kubernetes-rightsizing-scout`: new.
