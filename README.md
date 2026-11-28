@@ -17,8 +17,10 @@ Writing an agent that is quiet, correct and useful takes many rounds of testing.
 |---|---|---|---|
 | [`slack-post-deploy-watch`](change-management/slack-post-deploy-watch/) | Checks each production deploy at +10, +30 and +60 minutes and says whether behavior changed | A deploy post in Slack | Kubernetes, Prometheus metrics through Grafana, a code repository |
 | [`kubernetes-rightsizing-scout`](cost-optimization/kubernetes-rightsizing-scout/) | Compares CPU and memory requests with 14 days of usage and proposes one change | Weekly schedule | Kubernetes, Prometheus metrics through Grafana, a gitops repository |
-
-Next: `loki-log-optimiser`, `aws-finops-weekly`, `prometheus-alert-noise-triage`, `cloudflare-bot-sentinel`.
+| [`loki-log-optimiser`](cost-optimization/loki-log-optimiser/) | Finds the production log source worth cutting and proposes one info-to-warn level change | Weekly schedule | Loki through Grafana, a gitops repository |
+| [`aws-finops-weekly`](cost-optimization/aws-finops-weekly/) | Checks last week's AWS bill against the 2 weeks before, after credits, fees and planned spend, and says why it moved and who should answer | Weekly schedule | AWS Cost Explorer and CloudTrail; optional code repository and metrics |
+| [`prometheus-alert-noise-triage`](incidents/prometheus-alert-noise-triage/) | Answers "is this noise?" under a production alert with episode counts and past investigations, and proposes one rule fix | A person asks under an alert in Slack | Prometheus `ALERTS` through Grafana, alert rules in git, NOFire AI investigations |
+| [`cloudflare-bot-sentinel`](security/cloudflare-bot-sentinel/) | Checks failed logins hourly and probing and scraping weekly at the production origin, and suggests one Cloudflare rule | Hourly and weekly schedules | Cloudflare, request metrics through Grafana, Kubernetes |
 
 ## Quick start
 

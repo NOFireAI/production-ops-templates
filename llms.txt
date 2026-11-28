@@ -12,6 +12,10 @@ To install a template, follow its README with the NOFire AI MCP server. Save wor
 
 - [slack-post-deploy-watch](change-management/slack-post-deploy-watch/README.md): checks each production deploy announced in Slack at +10, +30 and +60 minutes
 - [kubernetes-rightsizing-scout](cost-optimization/kubernetes-rightsizing-scout/README.md): weekly CPU and memory request review, one proposed change
+- [loki-log-optimiser](cost-optimization/loki-log-optimiser/README.md): weekly Loki volume review, one proposed log level change
+- [aws-finops-weekly](cost-optimization/aws-finops-weekly/README.md): weekly AWS cost change, its cause and its owner
+- [prometheus-alert-noise-triage](incidents/prometheus-alert-noise-triage/README.md): is this alert noise, with one proposed rule fix
+- [cloudflare-bot-sentinel](security/cloudflare-bot-sentinel/README.md): failed logins, probing and scraping at the origin, one suggested Cloudflare rule
 
 ## Shared skills
 
