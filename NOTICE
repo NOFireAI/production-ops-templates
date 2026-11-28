@@ -1,0 +1,10 @@
+NOFire AI production ops templates
+Copyright 2026 NOFire AI
+
+This product includes material adapted from caveman
+(https://github.com/JuliusBrussee/caveman), licensed under the Apache License 2.0.
+The terse-voice skill adapts its writing rules for on-call readers.
+
+Rightsizing thresholds cite KRR (https://github.com/robusta-dev/krr) and the
+Kubernetes Vertical Pod Autoscaler (https://github.com/kubernetes/autoscaler),
+both licensed under the Apache License 2.0. No code from either is included.

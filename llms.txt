@@ -1,0 +1,19 @@
+# NOFire AI production ops templates
+
+> Ready-made NOFire AI Agent Studio agents for production ops. Each template is an agent spec, skills, optional workflows and tests, in Agent Studio's own formats. Account settings live in one values skill per template.
+
+To install a template, follow its README with the NOFire AI MCP server. Save workflows first, then skills, then the agent. Ask the person before every save. A person publishes and adds the trigger in the dashboard.
+
+## Rules
+
+- [FORMAT.md](FORMAT.md): layout, the five rules, install order
+
+## Templates
+
+- [slack-post-deploy-watch](change-management/slack-post-deploy-watch/README.md): checks each production deploy announced in Slack at +10, +30 and +60 minutes
+- [kubernetes-rightsizing-scout](cost-optimization/kubernetes-rightsizing-scout/README.md): weekly CPU and memory request review, one proposed change
+
+## Shared skills
+
+- [sre-mindset](shared/skills/sre-mindset/SKILL.md)
+- [terse-voice](shared/skills/terse-voice/SKILL.md)

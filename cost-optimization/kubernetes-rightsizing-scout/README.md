@@ -1,0 +1,85 @@
+# kubernetes-rightsizing-scout
+
+Compares the CPU and memory each production workload requests with what it used over 14 days. It speaks only when one change is worth a person's review, and proposes that change as a gitops pull request behind an Approve button.
+
+A finding looks like this:
+
+```
+Oversized | shop, 14 days to 2026-11-23
+- worker memory: request 2.00 GiB, max 0.61 GiB (week before 0.58 GiB) | set 720Mi | frees 2.58 GiB over 2 pods | internal
+Why sized this way: origin: Raise worker memory for batch import (#341, merged 2026-03-02), single replica
+Next: approve or reject the change below
+```
+
+A weekly run with nothing worth changing posts nothing.
+
+## What it does
+
+- Reads 14 days of CPU, memory, restarts, OOMKilled and throttling per workload.
+- Finds why each workload is sized as it is: the pull request that set the request, HPA, VPA, GOMEMLIMIT, an exclude marker.
+- Applies one fixed rule, based on KRR simple and the VPA recommender, with floors so small changes stay quiet.
+- Holds a change when it would be risky: recent OOMKilled, throttling, an HPA on that resource, a recent request change, too little data.
+- Ranks the candidates and proposes at most one change per run. It never merges, and never adds or removes a CPU limit.
+
+## What you need
+
+| Need | Why |
+|---|---|
+| Kubernetes with kube-state-metrics and cAdvisor metrics | Usage, requests, limits, restarts, throttling. |
+| Prometheus-compatible metrics through a Grafana connection | `grafana_query_metrics`. 14 days of retention. |
+| A gitops repository connection (GitHub or GitLab) | Reads the resources file and proposes the change. |
+| A schedule trigger | The weekly run. |
+
+## Files
+
+| File | Install as |
+|---|---|
+| `../../shared/skills/sre-mindset/SKILL.md` | Skill (once for all templates) |
+| `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
+| `skills/rightsizing-checks/SKILL.md` | Skill |
+| `skills/rightsizing-scout-values/SKILL.md` | Skill, with your values |
+| `agent.md` | Agent |
+| `tests/posts.md` | Tests to run on the draft |
+
+No workflow: the rule is in the skill.
+
+## Install
+
+### With a coding agent (fastest)
+
+Connect the [NOFire AI MCP server](https://docs.nofire.ai/mcp/getting-started) to Claude Code, Cursor or another agent. Open this repository and ask:
+
+```
+Install the kubernetes-rightsizing-scout template into my NOFire AI account.
+Follow cost-optimization/kubernetes-rightsizing-scout/README.md.
+Ask me for each value you cannot find, and show me everything before you save it.
+```
+
+The agent follows the steps below with the MCP tools. It saves nothing until you say yes.
+
+### By hand
+
+1. **Fill in your values.** Copy `skills/rightsizing-scout-values/SKILL.md` and replace every example value: cluster, namespace, workloads, metrics connection, gitops repository and the file that holds the resource requests. `nofire_list_applications` shows your production clusters.
+2. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `rightsizing-checks` and `rightsizing-scout-values`.
+3. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
+4. **Test the draft** with each test in `tests/posts.md`.
+5. **Publish** the agent in the NOFire AI dashboard.
+6. **Add the trigger** on the agent page: a weekly schedule, for example Mondays 08:00 UTC, posting to your platform channel.
+
+## Change it
+
+- **Thresholds:** set them under "Changes to the method" in `rightsizing-scout-values`. Defaults and their sources live in `rightsizing-checks`.
+- **Hold a workload:** add the exclude marker comment next to it in the resources file.
+- **Prometheus without Grafana:** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values.
+
+After any change, publish the agent again.
+
+## Upgrade
+
+Replace `rightsizing-checks`, the shared skills and `agent.md` with the new release. Keep your `rightsizing-scout-values` and your `team:` line. Run the agent tests again, then publish.
+
+## Limits
+
+- No dollar amounts: the agent has no price source. It reports cores and GiB.
+- One change per run, and none within 14 days of another request change.
+- No automatic check after a merge. Ask the agent about the workload a day after it rolls out.

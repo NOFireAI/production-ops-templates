@@ -1,0 +1,77 @@
+# NOFire AI production ops templates
+
+Ready-made agents for production ops that install into NOFire AI Agent Studio. Each one is the spec, skills, workflows and tests we run on our own production, with our account details taken out.
+
+## Why
+
+Writing an agent that is quiet, correct and useful takes many rounds of testing. These templates hold what we learned:
+
+- **Quiet by default.** A healthy run is one line, or nothing.
+- **Numbers, not adjectives.** Every claim has a value and its normal.
+- **One rule decides.** Judgment rules live in skills. Time arithmetic lives in tested workflows.
+- **Writes wait for a person.** Every change is a pull request behind an Approve button.
+
+## Templates
+
+| Template | What it does | Trigger | Needs |
+|---|---|---|---|
+| [`slack-post-deploy-watch`](change-management/slack-post-deploy-watch/) | Checks each production deploy at +10, +30 and +60 minutes and says whether behavior changed | A deploy post in Slack | Kubernetes, Prometheus metrics through Grafana, a code repository |
+| [`kubernetes-rightsizing-scout`](cost-optimization/kubernetes-rightsizing-scout/) | Compares CPU and memory requests with 14 days of usage and proposes one change | Weekly schedule | Kubernetes, Prometheus metrics through Grafana, a gitops repository |
+
+Next: `loki-log-optimiser`, `aws-finops-weekly`, `prometheus-alert-noise-triage`, `cloudflare-bot-sentinel`.
+
+## Quick start
+
+1. Connect the [NOFire AI MCP server](https://docs.nofire.ai/mcp/getting-started) to your coding agent (Claude Code, Cursor, Codex and others).
+2. Clone this repository and open it in your agent:
+
+   ```
+   git clone https://github.com/NOFireAI/production-ops-templates.git
+   ```
+
+3. Ask:
+
+   ```
+   Install the slack-post-deploy-watch template into my NOFire AI account.
+   Follow its README. Ask me for each value you cannot find,
+   and show me everything before you save it.
+   ```
+
+4. Publish the agent and add its trigger in the NOFire AI dashboard. The MCP server cannot publish or add triggers.
+
+Each template's README also has the steps by hand.
+
+## How a template works
+
+```
+change-management/slack-post-deploy-watch/
+  agent.md                                agent spec
+  skills/post-deploy-checks/SKILL.md      the method
+  skills/post-deploy-watch-values/SKILL.md   your account's values
+  workflows/deploy_windows.yaml           tested time arithmetic
+  workflows/deploy_windows.cases.json     its test cases
+  tests/posts.md                          agent tests
+shared/skills/                            used by every template
+```
+
+- **Native files.** Every file is in the format Agent Studio already uses. Nothing to convert.
+- **Your values in one skill.** The `*-values` skill holds your cluster, connections, channels and repositories. Upgrades never touch it.
+- **Named by what differs.** A template's name says its trigger or backend: `slack-…`, `kubernetes-…`, `loki-…`.
+
+Read [`FORMAT.md`](FORMAT.md) for the full rules.
+
+## Upgrade
+
+Pull the new release. Replace the method skills, workflows and `agent.md`. Keep your `*-values` skill. Run the tests, then publish again. See [`CHANGELOG.md`](CHANGELOG.md).
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md). Open an issue first to propose a template.
+
+## Security
+
+To report a vulnerability, email [security@nofire.ai](mailto:security@nofire.ai). Don't open a public issue for it.
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

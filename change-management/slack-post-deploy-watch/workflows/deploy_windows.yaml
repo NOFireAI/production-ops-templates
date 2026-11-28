@@ -1,0 +1,181 @@
+format: 1
+name: deploy_windows
+title: Deploy windows for a post-deploy check
+description: >-
+  Compute only, no tool calls and no thresholds. From the deploy time, the newest
+  pod start of each service and the check stage, works out per service whether the
+  service rolled out in this deploy, when its rollout finished, the before, after
+  and history (1 and 7 days earlier) windows for the stage, all the same length,
+  when the after window ends, and whether it is too early to judge with the minutes
+  to wait. Given the tags seen in the last hours, it also finds the last settled
+  tag (one that ran alone long enough to be judged), the tags since then that were
+  never judged, and takes the before window from the end of the settled tag's run,
+  so a stack of quick deploys is judged as one range against the last known good.
+  Every duration is an input, so the timeline lives in the skill. Times come back
+  as RFC3339 in UTC and HH:MM, never as unix seconds.
+inputs:
+  type: object
+  required: [deploy_time, pods, stage, early_minutes, verdict_minutes, soak_minutes, warmup_minutes, slack_minutes, window_minutes]
+  properties:
+    deploy_time:
+      type: string
+      description: When the deploy was announced, RFC3339.
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$'
+    now:
+      type: string
+      description: The time to judge against, RFC3339. Leave it out to use the time the run started.
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$'
+    pods:
+      type: array
+      description: One row per service the deploy may have changed, with the newest start time of its pods in unix seconds. Use 0 when the read found no pod.
+      maxItems: 50
+      items:
+        type: object
+        required: [service, pod_start]
+        properties:
+          service: {type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,62}$'}
+          pod_start: {type: integer, minimum: 0, maximum: 4102444800}
+    stage:
+      type: string
+      enum: [early, verdict, soak]
+    early_minutes: {type: integer, minimum: 1, maximum: 1440, description: 'Minutes after the rollout finished when the early look ends.'}
+    verdict_minutes: {type: integer, minimum: 1, maximum: 1440, description: 'Minutes after the rollout finished when the verdict window ends.'}
+    soak_minutes: {type: integer, minimum: 1, maximum: 1440, description: 'Minutes after the rollout finished when the soak window ends.'}
+    warmup_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'Minutes after the rollout finished that no after window includes.'}
+    slack_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'How long before the deploy time a pod start still counts as this rollout. The before window ends this long before the deploy.'}
+    window_minutes: {type: integer, minimum: 1, maximum: 1440, description: 'Longest after window. Shorter when the stage leaves less room after the warmup.'}
+    new_tag:
+      type: string
+      description: The image tag this deploy rolls out, as the deploy post names it. Needed with tags.
+      pattern: '^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
+    tags:
+      type: array
+      description: Every tag seen on the changed services in the hours before the check, the new one included, with the first and last minute it was seen, in unix seconds. Leave it out to take the before window from the deploy time.
+      maxItems: 30
+      items:
+        type: object
+        required: [tag, first_seen, last_seen]
+        properties:
+          tag: {type: string, pattern: '^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'}
+          first_seen: {type: integer, minimum: 0, maximum: 4102444800}
+          last_seen: {type: integer, minimum: 0, maximum: 4102444800}
+    settle_minutes: {type: integer, minimum: 1, maximum: 1440, description: 'How long a tag must run alone to count as settled (judged). Needed with tags.'}
+outputs:
+  type: object
+  properties:
+    deploy_time: {type: string}
+    now: {type: string}
+    stage: {type: string}
+    services:
+      type: array
+      items:
+        type: object
+        required: [service, pod_start_known, rolled, too_early, minutes_to_wait]
+        properties:
+          service: {type: string}
+          pod_start_known: {type: boolean}
+          rolled: {type: boolean}
+          pod_start_at: {type: string}
+          rollout_finished_at: {type: string}
+          window_minutes: {type: integer}
+          before_start: {type: string}
+          before_end: {type: string}
+          after_start: {type: string}
+          after_end: {type: string}
+          history_1d_start: {type: string}
+          history_1d_end: {type: string}
+          history_7d_start: {type: string}
+          history_7d_end: {type: string}
+          ready_at: {type: string}
+          ready_at_hhmm: {type: string}
+          too_early: {type: boolean}
+          minutes_to_wait: {type: integer}
+    settled_tag: {type: string}
+    settled_end: {type: string}
+    unjudged_tags: {type: array, items: {type: string}}
+    baseline_from: {type: string}
+    rolled_services: {type: array, items: {type: string}}
+    not_rolled_services: {type: array, items: {type: string}}
+    no_pod_start: {type: array, items: {type: string}}
+    any_too_early: {type: boolean}
+    minutes_to_wait: {type: integer}
+    ready_at: {type: string}
+    ready_at_hhmm: {type: string}
+steps:
+  - id: stage_fits
+    name: Each stage ends after the warmup
+    check: '${{ int(inputs.early_minutes) > int(inputs.warmup_minutes) && int(inputs.verdict_minutes) > int(inputs.warmup_minutes) && int(inputs.soak_minutes) > int(inputs.warmup_minutes) }}'
+    message: Every stage must end after the warmup, or its after window is empty.
+
+  - id: clock
+    name: Deploy time, now and the stage in unix seconds
+    compute: '${{ {"d": int(timestamp(inputs.deploy_time)), "n": has(inputs.now) ? int(timestamp(inputs.now)) : int(now), "m": (inputs.stage == "early" ? int(inputs.early_minutes) : (inputs.stage == "verdict" ? int(inputs.verdict_minutes) : int(inputs.soak_minutes))) * 60, "w": int(inputs.warmup_minutes) * 60, "s": int(inputs.slack_minutes) * 60, "l": int(inputs.window_minutes) * 60} }}'
+    output_schema:
+      type: object
+      required: [d, n, m, w, s, l]
+      properties:
+        d: {type: integer}
+        n: {type: integer}
+        m: {type: integer}
+        w: {type: integer}
+        s: {type: integer}
+        l: {type: integer}
+
+  - id: spans
+    name: How long each tag ran alone
+    for_each:
+      items: '${{ has(inputs.tags) ? inputs.tags : [] }}'
+      as: tg
+      max_items: 30
+      item_schema:
+        type: object
+        required: [tag, first_seen, last_seen]
+        properties:
+          tag: {type: string}
+          first_seen: {type: integer}
+          last_seen: {type: integer}
+    steps:
+      - id: alone
+        name: Start and end of the time the tag ran alone
+        compute: '${{ {"tag": tg.tag, "first": int(tg.first_seen), "start": inputs.tags.exists(o, int(o.first_seen) < int(tg.first_seen) && int(o.last_seen) > int(tg.first_seen)) ? inputs.tags.filter(o, int(o.first_seen) < int(tg.first_seen)).map(o, int(o.last_seen)).filter(x, inputs.tags.filter(o, int(o.first_seen) < int(tg.first_seen)).map(o, int(o.last_seen)).all(y, y <= x))[0] : int(tg.first_seen), "end": inputs.tags.exists(o, int(o.first_seen) > int(tg.first_seen) && int(o.first_seen) < int(tg.last_seen)) ? inputs.tags.filter(o, int(o.first_seen) > int(tg.first_seen)).map(o, int(o.first_seen)).filter(x, inputs.tags.filter(o, int(o.first_seen) > int(tg.first_seen)).map(o, int(o.first_seen)).all(y, y >= x))[0] : int(tg.last_seen)} }}'
+      - id: span_row
+        name: The tag's row
+        compute: '${{ {"tag": steps.alone.output.tag, "first": steps.alone.output.first, "start": steps.alone.output.start, "end": steps.alone.output.end, "alone_seconds": steps.alone.output.end - steps.alone.output.start} }}'
+
+  - id: settle
+    name: The last settled tag and the tags never judged since
+    compute: '${{ (has(inputs.tags) && has(inputs.new_tag) && has(inputs.settle_minutes) && steps.spans.output.exists(r, r.tag != inputs.new_tag && r.first < steps.clock.output.d && r.alone_seconds >= int(inputs.settle_minutes) * 60)) ? {"found": true, "tag": steps.spans.output.filter(a, a.tag != inputs.new_tag && a.first < steps.clock.output.d && a.alone_seconds >= int(inputs.settle_minutes) * 60 && steps.spans.output.all(b, b.tag == inputs.new_tag || b.first >= steps.clock.output.d || b.alone_seconds < int(inputs.settle_minutes) * 60 || b.first <= a.first))[0].tag, "b": steps.spans.output.filter(a, a.tag != inputs.new_tag && a.first < steps.clock.output.d && a.alone_seconds >= int(inputs.settle_minutes) * 60 && steps.spans.output.all(b, b.tag == inputs.new_tag || b.first >= steps.clock.output.d || b.alone_seconds < int(inputs.settle_minutes) * 60 || b.first <= a.first))[0].end} : {"found": false, "tag": "", "b": steps.clock.output.d - steps.clock.output.s} }}'
+
+  - id: settle_row
+    name: Tags since the settled one, oldest first
+    compute: '${{ {"found": steps.settle.output.found, "tag": steps.settle.output.tag, "b": (steps.settle.output.b < steps.clock.output.d - steps.clock.output.s ? steps.settle.output.b : steps.clock.output.d - steps.clock.output.s), "unjudged": steps.settle.output.found ? steps.spans.output.filter(r, r.tag != inputs.new_tag && r.first < steps.clock.output.d && r.first > steps.spans.output.filter(q, q.tag == steps.settle.output.tag)[0].first).map(r, r.tag) : []} }}'
+
+  - id: each
+    name: Windows per service
+    for_each:
+      items: '${{ inputs.pods }}'
+      as: pod
+      max_items: 50
+      item_schema:
+        type: object
+        required: [service, pod_start]
+        properties:
+          service: {type: string}
+          pod_start: {type: integer}
+    steps:
+      - id: roll
+        name: Did it roll, and when did the rollout finish
+        compute: '${{ {"service": pod.service, "ps": int(pod.pod_start), "known": int(pod.pod_start) > 0, "rolled": int(pod.pod_start) > 0 && int(pod.pod_start) >= steps.clock.output.d - steps.clock.output.s, "rf": int(pod.pod_start) > steps.clock.output.d ? int(pod.pod_start) : steps.clock.output.d} }}'
+      - id: span
+        name: After window for the stage
+        compute: '${{ {"aen": steps.roll.output.rf + steps.clock.output.m, "ast": (steps.clock.output.w > steps.clock.output.m - steps.clock.output.l) ? steps.roll.output.rf + steps.clock.output.w : steps.roll.output.rf + steps.clock.output.m - steps.clock.output.l} }}'
+      - id: row
+        name: The row, in RFC3339
+        compute: '${{ !steps.roll.output.rolled ? {"service": steps.roll.output.service, "pod_start_known": steps.roll.output.known, "rolled": false, "too_early": false, "minutes_to_wait": 0} : {"service": steps.roll.output.service, "pod_start_known": true, "rolled": true, "pod_start_at": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.roll.output.ps) + "s")), "rollout_finished_at": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.roll.output.rf) + "s")), "window_minutes": (steps.span.output.aen - steps.span.output.ast) / 60, "before_start": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.settle_row.output.b - (steps.span.output.aen - steps.span.output.ast)) + "s")), "before_end": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.settle_row.output.b) + "s")), "after_start": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.ast) + "s")), "after_end": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.aen) + "s")), "history_1d_start": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.ast - 86400) + "s")), "history_1d_end": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.aen - 86400) + "s")), "history_7d_start": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.ast - 604800) + "s")), "history_7d_end": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.aen - 604800) + "s")), "ready_at": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.span.output.aen) + "s")), "ready_at_hhmm": (steps.span.output.aen % 86400 / 3600 < 10 ? "0" : "") + string(steps.span.output.aen % 86400 / 3600) + ":" + (steps.span.output.aen % 3600 / 60 < 10 ? "0" : "") + string(steps.span.output.aen % 3600 / 60), "too_early": steps.clock.output.n < steps.span.output.aen, "minutes_to_wait": steps.clock.output.n >= steps.span.output.aen ? 0 : ((steps.span.output.aen - steps.clock.output.n + 59) / 60 + 1 > 1440 ? 1440 : (steps.span.output.aen - steps.clock.output.n + 59) / 60 + 1)} }}'
+
+  - id: summary
+    name: Summary over every service
+    compute: '${{ {"deploy_time": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.clock.output.d) + "s")), "now": string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.clock.output.n) + "s")), "stage": inputs.stage, "settled_tag": steps.settle_row.output.tag, "settled_end": steps.settle_row.output.found ? string(timestamp("1970-01-01T00:00:00Z") + duration(string(steps.settle_row.output.b) + "s")) : "", "unjudged_tags": steps.settle_row.output.unjudged, "baseline_from": steps.settle_row.output.found ? "settled_tag" : "deploy_time", "services": steps.each.output, "rolled_services": steps.each.output.filter(r, r.rolled).map(r, r.service), "not_rolled_services": steps.each.output.filter(r, !r.rolled && r.pod_start_known).map(r, r.service), "no_pod_start": steps.each.output.filter(r, !r.pod_start_known).map(r, r.service), "any_too_early": steps.each.output.exists(r, r.too_early), "minutes_to_wait": steps.each.output.exists(r, r.too_early) ? steps.each.output.filter(a, a.too_early && steps.each.output.all(b, b.minutes_to_wait <= a.minutes_to_wait))[0].minutes_to_wait : 0, "ready_at": steps.each.output.exists(r, r.rolled) ? steps.each.output.filter(a, a.rolled && steps.each.output.all(b, !b.rolled || b.ready_at <= a.ready_at))[0].ready_at : "", "ready_at_hhmm": steps.each.output.exists(r, r.rolled) ? steps.each.output.filter(a, a.rolled && steps.each.output.all(b, !b.rolled || b.ready_at <= a.ready_at))[0].ready_at_hhmm : ""} }}'
+
+  - id: done
+    return: '${{ steps.summary.output }}'

@@ -1,0 +1,562 @@
+[
+  {
+    "name": "A normal verdict",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-23T10:40:00Z",
+      "stage": "verdict",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795428180
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "rolled_services": [
+        "checkout"
+      ],
+      "ready_at_hhmm": "10:33",
+      "any_too_early": false,
+      "baseline_from": "deploy_time"
+    }
+  },
+  {
+    "name": "B too early (early)",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-23T10:05:00Z",
+      "stage": "early",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795428120
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "any_too_early": true,
+      "minutes_to_wait": 8,
+      "ready_at_hhmm": "10:12"
+    }
+  },
+  {
+    "name": "C several services, soak",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-23T11:00:00Z",
+      "stage": "soak",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795427700
+        },
+        {
+          "service": "worker",
+          "pod_start": 1795428270
+        },
+        {
+          "service": "search",
+          "pod_start": 1795356000
+        },
+        {
+          "service": "cart",
+          "pod_start": 0
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "rolled_services": [
+        "checkout",
+        "worker"
+      ],
+      "not_rolled_services": [
+        "search"
+      ],
+      "no_pod_start": [
+        "cart"
+      ],
+      "minutes_to_wait": 6
+    }
+  },
+  {
+    "name": "D empty list, run now",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "stage": "verdict",
+      "pods": []
+    },
+    "overrides": {},
+    "expect": {
+      "rolled_services": [],
+      "any_too_early": false
+    }
+  },
+  {
+    "name": "E stage inside warmup",
+    "expected_outcome": "stopped",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 10,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-23T10:05:00Z",
+      "stage": "early",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795428120
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "F not rolled, slack edge",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-23T10:00:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-23T10:40:00Z",
+      "stage": "verdict",
+      "pods": [
+        {
+          "service": "gateway",
+          "pod_start": 1795427399
+        },
+        {
+          "service": "ingest",
+          "pod_start": 1795427400
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "G early, 1 minute after the deploy post",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-26T07:33:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-26T07:34:17Z",
+      "stage": "early",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795677957
+        },
+        {
+          "service": "cart",
+          "pod_start": 1795677980
+        },
+        {
+          "service": "gateway",
+          "pod_start": 1795677907
+        },
+        {
+          "service": "ingest",
+          "pod_start": 1795677948
+        },
+        {
+          "service": "search",
+          "pod_start": 1795677907
+        },
+        {
+          "service": "worker",
+          "pod_start": 1795677953
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "H no tags: before window from the deploy time",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-26T13:33:20Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-26T14:10:00Z",
+      "stage": "verdict",
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795700100
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "I one settled previous tag: baseline unchanged",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-26T13:33:20Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-26T14:10:00Z",
+      "stage": "verdict",
+      "new_tag": "main-bbbbbbb",
+      "settle_minutes": 35,
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795700100
+        }
+      ],
+      "tags": [
+        {
+          "tag": "main-aaaaaaa",
+          "first_seen": 1795689200,
+          "last_seen": 1795700060
+        },
+        {
+          "tag": "main-bbbbbbb",
+          "first_seen": 1795699880,
+          "last_seen": 1795702000
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "J replay: 11 tags in 6 hours, as of the deploy post",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-25T20:46:00Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-25T20:46:00Z",
+      "stage": "verdict",
+      "new_tag": "main-d4d4d4d",
+      "settle_minutes": 35,
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795638007
+        },
+        {
+          "service": "cart",
+          "pod_start": 1795638626
+        },
+        {
+          "service": "gateway",
+          "pod_start": 1795639271
+        },
+        {
+          "service": "ingest",
+          "pod_start": 1795637965
+        },
+        {
+          "service": "search",
+          "pod_start": 1795637942
+        },
+        {
+          "service": "worker",
+          "pod_start": 1795637954
+        }
+      ],
+      "tags": [
+        {
+          "tag": "main-a1a1a1a",
+          "first_seen": 1795629522,
+          "last_seen": 1795635642
+        },
+        {
+          "tag": "main-e5e5e5e",
+          "first_seen": 1795619682,
+          "last_seen": 1795620942
+        },
+        {
+          "tag": "main-f6f6f6f",
+          "first_seen": 1795621602,
+          "last_seen": 1795625982
+        },
+        {
+          "tag": "main-0a0a0a0",
+          "first_seen": 1795625922,
+          "last_seen": 1795629582
+        },
+        {
+          "tag": "main-1b1b1b1",
+          "first_seen": 1795620522,
+          "last_seen": 1795621002
+        },
+        {
+          "tag": "main-d4d4d4d",
+          "first_seen": 1795637982,
+          "last_seen": 1795639542
+        },
+        {
+          "tag": "main-2c2c2c2",
+          "first_seen": 1795618002,
+          "last_seen": 1795618362
+        },
+        {
+          "tag": "main-c3c3c3c",
+          "first_seen": 1795636902,
+          "last_seen": 1795638162
+        },
+        {
+          "tag": "main-3d3d3d3",
+          "first_seen": 1795618362,
+          "last_seen": 1795619742
+        },
+        {
+          "tag": "main-b2b2b2b",
+          "first_seen": 1795635642,
+          "last_seen": 1795636962
+        },
+        {
+          "tag": "main-4e4e4e4",
+          "first_seen": 1795621002,
+          "last_seen": 1795621602
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "settled_tag": "main-a1a1a1a",
+      "unjudged_tags": [
+        "main-c3c3c3c",
+        "main-b2b2b2b"
+      ],
+      "rolled_services": [
+        "gateway"
+      ],
+      "minutes_to_wait": 31
+    }
+  },
+  {
+    "name": "K replay: posted 20:20, judged as of 20:46",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-25T20:20:49Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-25T20:46:00Z",
+      "stage": "verdict",
+      "new_tag": "main-d4d4d4d",
+      "settle_minutes": 35,
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795638007
+        },
+        {
+          "service": "cart",
+          "pod_start": 1795638626
+        },
+        {
+          "service": "gateway",
+          "pod_start": 1795639271
+        },
+        {
+          "service": "ingest",
+          "pod_start": 1795637965
+        },
+        {
+          "service": "search",
+          "pod_start": 1795637942
+        },
+        {
+          "service": "worker",
+          "pod_start": 1795637954
+        }
+      ],
+      "tags": [
+        {
+          "tag": "main-a1a1a1a",
+          "first_seen": 1795629522,
+          "last_seen": 1795635642
+        },
+        {
+          "tag": "main-b2b2b2b",
+          "first_seen": 1795635642,
+          "last_seen": 1795636902
+        },
+        {
+          "tag": "main-c3c3c3c",
+          "first_seen": 1795636902,
+          "last_seen": 1795637982
+        },
+        {
+          "tag": "main-d4d4d4d",
+          "first_seen": 1795637982,
+          "last_seen": 1795639542
+        }
+      ]
+    },
+    "overrides": {}
+  },
+  {
+    "name": "L stack: new tag after two unjudged deploys",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-25T20:20:49Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-25T20:45:00Z",
+      "stage": "verdict",
+      "new_tag": "main-d4d4d4d",
+      "settle_minutes": 35,
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795638100
+        }
+      ],
+      "tags": [
+        {
+          "tag": "main-a1a1a1a",
+          "first_seen": 1795629600,
+          "last_seen": 1795636000
+        },
+        {
+          "tag": "main-b2b2b2b",
+          "first_seen": 1795635700,
+          "last_seen": 1795637300
+        },
+        {
+          "tag": "main-c3c3c3c",
+          "first_seen": 1795636980,
+          "last_seen": 1795638400
+        },
+        {
+          "tag": "main-d4d4d4d",
+          "first_seen": 1795638000,
+          "last_seen": 1795639000
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "settled_tag": "main-a1a1a1a",
+      "unjudged_tags": [
+        "main-b2b2b2b",
+        "main-c3c3c3c"
+      ],
+      "settled_end": "2026-11-25T19:41:40Z",
+      "minutes_to_wait": 8
+    }
+  },
+  {
+    "name": "M stack with semver tags",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "deploy_time": "2026-11-25T20:20:49Z",
+      "early_minutes": 10,
+      "verdict_minutes": 30,
+      "soak_minutes": 60,
+      "warmup_minutes": 5,
+      "slack_minutes": 10,
+      "window_minutes": 30,
+      "now": "2026-11-25T20:45:00Z",
+      "stage": "verdict",
+      "new_tag": "v2.4.0",
+      "settle_minutes": 35,
+      "pods": [
+        {
+          "service": "checkout",
+          "pod_start": 1795638100
+        }
+      ],
+      "tags": [
+        {
+          "tag": "v2.3.0",
+          "first_seen": 1795629600,
+          "last_seen": 1795636000
+        },
+        {
+          "tag": "v2.3.1",
+          "first_seen": 1795635700,
+          "last_seen": 1795637300
+        },
+        {
+          "tag": "v2.3.2",
+          "first_seen": 1795636980,
+          "last_seen": 1795638400
+        },
+        {
+          "tag": "v2.4.0",
+          "first_seen": 1795638000,
+          "last_seen": 1795639000
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "settled_tag": "v2.3.0",
+      "unjudged_tags": [
+        "v2.3.1",
+        "v2.3.2"
+      ],
+      "settled_end": "2026-11-25T19:41:40Z",
+      "minutes_to_wait": 8
+    }
+  }
+]
