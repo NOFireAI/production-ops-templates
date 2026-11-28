@@ -86,3 +86,4 @@ Replace `rightsizing-checks`, the shared skills and `agent.md` with the new rele
 - No dollar amounts: the agent has no price source. It reports cores and GiB.
 - One change per run, and none within 14 days of another request change.
 - No automatic check after a merge. Ask the agent about the workload a day after it rolls out.
+- Sandboxed runtimes (Kata Containers, gVisor, Firecracker-based runtimes) may not expose CFS throttling metrics (`container_cpu_cfs_*`). With a CPU limit and no throttling data, the rule holds every CPU decrease, so those workloads get memory changes only.
