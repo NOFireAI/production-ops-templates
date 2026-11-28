@@ -53,9 +53,12 @@ Connect the [NOFire AI MCP server](https://docs.nofire.ai/mcp/getting-started) t
 Install the kubernetes-rightsizing-scout template into my NOFire AI account.
 Follow cost-optimization/kubernetes-rightsizing-scout/README.md.
 Ask me for each value you cannot find, and show me everything before you save it.
+If a skill, workflow or agent with the same name already exists, stop and ask me. Never overwrite it.
 ```
 
 The agent follows the steps below with the MCP tools. It saves nothing until you say yes.
+
+**Name clash:** if your account already has a skill, workflow or agent with one of these names, stop. Never overwrite it: that changes the agents that use it. Rename the template's copy (for example add a `-v2` suffix, in the file and everywhere the spec names it), or ask the owner first.
 
 ### By hand
 
@@ -70,7 +73,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 - **Thresholds:** set them under "Changes to the method" in `rightsizing-scout-values`. Defaults and their sources live in `rightsizing-checks`.
 - **Hold a workload:** add the exclude marker comment next to it in the resources file.
-- **Prometheus without Grafana:** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values.
+- **Prometheus without Grafana (untested):** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values. Check that its parameters take the instant reads the method uses before you rely on it.
 
 After any change, publish the agent again.
 

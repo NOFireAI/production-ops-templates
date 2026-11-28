@@ -1,6 +1,6 @@
 # NOFire AI production ops templates
 
-Ready-made agents for production ops that install into NOFire AI Agent Studio. Each one is the spec, skills, workflows and tests we run on our own production, with our account details taken out.
+Ready-made agents for production ops that install into NOFire AI Agent Studio. Each one is built from an agent we run on our own production: its spec, skills, workflows and tests, with our account details moved into one values skill.
 
 ## Why
 
@@ -35,6 +35,7 @@ Next: `loki-log-optimiser`, `aws-finops-weekly`, `prometheus-alert-noise-triage`
    Install the slack-post-deploy-watch template into my NOFire AI account.
    Follow its README. Ask me for each value you cannot find,
    and show me everything before you save it.
+   If anything with the same name already exists, stop and ask me.
    ```
 
 4. Publish the agent and add its trigger in the NOFire AI dashboard. The MCP server cannot publish or add triggers.

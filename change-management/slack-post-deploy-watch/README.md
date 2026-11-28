@@ -68,9 +68,12 @@ Connect the [NOFire AI MCP server](https://docs.nofire.ai/mcp/getting-started) t
 Install the slack-post-deploy-watch template into my NOFire AI account.
 Follow change-management/slack-post-deploy-watch/README.md.
 Ask me for each value you cannot find, and show me everything before you save it.
+If a skill, workflow or agent with the same name already exists, stop and ask me. Never overwrite it.
 ```
 
 The agent follows the steps below with the MCP tools. It saves nothing until you say yes.
+
+**Name clash:** if your account already has a skill, workflow or agent with one of these names, stop. Never overwrite it: that changes the agents that use it. Rename the template's copy (for example add a `-v2` suffix, in the file and everywhere the spec names it), or ask the owner first.
 
 ### By hand
 
@@ -90,7 +93,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 - **Thresholds and timeline:** set them under "Changes to the method" in `post-deploy-watch-values`. Defaults live in `post-deploy-checks`.
 - **Team KPIs:** add one line per KPI in `post-deploy-watch-values`.
-- **Prometheus without Grafana:** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values.
+- **Prometheus without Grafana (untested):** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values. Check that its parameters take the instant reads the method uses before you rely on it.
 
 After any change, publish the agent again. A published agent keeps the skill and workflow versions it was published with.
 

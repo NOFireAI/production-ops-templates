@@ -2,7 +2,7 @@
 
 > Ready-made NOFire AI Agent Studio agents for production ops. Each template is an agent spec, skills, optional workflows and tests, in Agent Studio's own formats. Account settings live in one values skill per template.
 
-To install a template, follow its README with the NOFire AI MCP server. Save workflows first, then skills, then the agent. Ask the person before every save. A person publishes and adds the trigger in the dashboard.
+To install a template, follow its README with the NOFire AI MCP server. Save workflows first, then skills, then the agent. Ask the person before every save. If a skill, workflow or agent with the same name exists, stop and ask; never overwrite it. A person publishes and adds the trigger in the dashboard.
 
 ## Rules
 

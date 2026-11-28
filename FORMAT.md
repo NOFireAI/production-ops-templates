@@ -48,6 +48,8 @@ Use cases: `change-management`, `cost-optimization`, `incidents`, `security`.
 
 ## Install order
 
+Before any save, list the account's skills, workflows and agents. If a name the template uses already exists, stop and ask. Never overwrite it.
+
 1. Workflows, with their cases. A spec that names a missing workflow fails to save.
 2. Shared skills, if the account does not have them.
 3. Method skills.
