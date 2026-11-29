@@ -38,10 +38,21 @@ A weekly run with nothing worth changing posts nothing.
 | `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
 | `skills/rightsizing-checks/SKILL.md` | Skill |
 | `skills/rightsizing-scout-values/SKILL.md` | Skill, with your values |
+| `workflows/size_a_workload.yaml` | Workflow |
+| `workflows/size_a_workload.cases.json` | Its test cases |
+| `../../shared/workflows/verify_after_merge.yaml` | Workflow (once for all templates) |
+| `../../shared/workflows/verify_after_merge.cases.json` | Its test cases |
 | `agent.md` | Agent |
 | `tests/posts.md` | Tests to run on the draft |
 
-No workflow: the rule is in the skill.
+## Workflows
+
+| Workflow | Called when | Numbers come from |
+|---|---|---|
+| `size_a_workload` | Once per run, with every workload | The agent's 14-day reads and your values |
+| `verify_after_merge` | A day after an approved pull request merges | The agent's reads since the merge |
+
+Each workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflows.
 
 ## Install
 
@@ -63,11 +74,12 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 ### By hand
 
 1. **Fill in your values.** Copy `skills/rightsizing-scout-values/SKILL.md` and replace every example value: cluster, namespace, workloads, metrics connection, gitops repository and the file that holds the resource requests. `nofire_list_applications` shows your production clusters.
-2. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `rightsizing-checks` and `rightsizing-scout-values`.
-3. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
-4. **Test the draft** with each test in `tests/posts.md`.
-5. **Publish** the agent in the NOFire AI dashboard.
-6. **Add the trigger** on the agent page: a weekly schedule, for example Mondays 08:00 UTC, posting to your platform channel.
+2. **Create the workflows.** Create `size_a_workload` and `verify_after_merge` from their `.yaml` files, then add their cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create workflows before the agent: a spec can only name a workflow that exists.
+3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `rightsizing-checks` and `rightsizing-scout-values`.
+4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
+5. **Test the draft** with each test in `tests/posts.md`.
+6. **Publish** the agent in the NOFire AI dashboard.
+7. **Add the trigger** on the agent page: a weekly schedule, for example Mondays 08:00 UTC, posting to your platform channel.
 
 ## Change it
 

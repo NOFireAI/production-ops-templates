@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `shared/workflows/verify_after_merge`: new. Judges a change after its pull request merges: keep, propose going back or unknown.
+- `kubernetes-rightsizing-scout`: new workflow `size_a_workload`.
+- `aws-finops-weekly`: new workflow `judge_cost_week`.
+- `cloudflare-bot-sentinel`: new workflow `judge_bot_counts`.
+- The agents and skills still do this math themselves. The next release switches them to the workflows.
+
 ## 0.1.0
 
 First release.

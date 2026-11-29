@@ -46,10 +46,18 @@ In Slack, routes are code and the status word is bold.
 | `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
 | `skills/bot-sentinel-checks/SKILL.md` | Skill |
 | `skills/bot-sentinel-values/SKILL.md` | Skill, with your values |
+| `workflows/judge_bot_counts.yaml` | Workflow |
+| `workflows/judge_bot_counts.cases.json` | Its test cases |
 | `agent.md` | Agent |
 | `tests/posts.md` | Tests to run on the draft |
 
-No workflow: the rule is in the skill.
+## Workflows
+
+| Workflow | Called when | Numbers come from |
+|---|---|---|
+| `judge_bot_counts` | Every hourly and weekly run; again when it asks for earlier windows | The agent's metric and Cloudflare reads and your values |
+
+The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflow.
 
 ## Install
 
@@ -71,11 +79,12 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 ### By hand
 
 1. **Fill in your values.** Copy `skills/bot-sentinel-values/SKILL.md` and replace every example value: the services, the request counter and its labels, the Cloudflare zone and hosts, the code repository and the channel. `nofire_list_applications` shows your production clusters.
-2. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `bot-sentinel-checks` and `bot-sentinel-values`.
-3. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
-4. **Test the draft** with each test in `tests/posts.md`.
-5. **Publish** the agent in the NOFire AI dashboard.
-6. **Add the triggers** on the agent page, both posting to your security channel:
+2. **Create the workflow.** Create `judge_bot_counts` from its `.yaml` file, then add its cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create it before the agent: a spec can only name a workflow that exists.
+3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `bot-sentinel-checks` and `bot-sentinel-values`.
+4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
+5. **Test the draft** with each test in `tests/posts.md`.
+6. **Publish** the agent in the NOFire AI dashboard.
+7. **Add the triggers** on the agent page, both posting to your security channel:
    - hourly, at minute 3: "Run the hourly bot check."
    - weekly, Monday 08:03 UTC: "Run the weekly bot review."
 

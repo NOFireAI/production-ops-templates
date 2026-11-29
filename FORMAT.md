@@ -14,6 +14,7 @@ A template is a set of files in the formats NOFire AI Agent Studio already uses.
   workflows/<name>.cases.json       required with a workflow
   tests/posts.md                    agent tests
 shared/skills/<name>/SKILL.md       skills that several templates use
+shared/workflows/<name>.yaml        workflows that several templates use, with their cases
 ```
 
 Use cases: `change-management`, `cost-optimization`, `incidents`, `security`.

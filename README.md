@@ -44,6 +44,18 @@ Writing an agent that is quiet, correct and useful takes many rounds of testing.
 
 Each template's README also has the steps by hand.
 
+## How it works
+
+Every fix follows one loop. A person approves each write.
+
+1. The agent reads your data and calls a workflow. The workflow applies the rule and returns a verdict.
+2. The agent proposes one fix as a pull request behind an Approve button.
+3. A person approves. A reviewer merges.
+4. `schedule_check` wakes the agent a day after the merge. The agent reads the same signals again.
+5. `verify_after_merge` judges them. The agent posts **Keep** or **Propose going back** in its thread.
+
+Rules live in compute-only workflows: they read nothing, and their test cases prove every boundary.
+
 ## How a template works
 
 ```
@@ -55,6 +67,7 @@ change-management/slack-post-deploy-watch/
   workflows/deploy_windows.cases.json     its test cases
   tests/posts.md                          agent tests
 shared/skills/                            used by every template
+shared/workflows/                         used by several templates
 ```
 
 - **Native files.** Every file is in the format Agent Studio already uses. Nothing to convert.

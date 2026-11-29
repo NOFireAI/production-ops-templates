@@ -40,10 +40,18 @@ A quiet week posts nothing. A week the agent could not read posts one **Unknown*
 | `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
 | `skills/finops-weekly-checks/SKILL.md` | Skill |
 | `skills/finops-weekly-values/SKILL.md` | Skill, with your values |
+| `workflows/judge_cost_week.yaml` | Workflow |
+| `workflows/judge_cost_week.cases.json` | Its test cases |
 | `agent.md` | Agent |
 | `tests/posts.md` | Tests to run on the draft |
 
-No workflow: the rule is in the skill.
+## Workflows
+
+| Workflow | Called when | Numbers come from |
+|---|---|---|
+| `judge_cost_week` | Twice per weekly run: once for the dates, once with the reads | The agent's Cost Explorer reads and your values |
+
+The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflow.
 
 ## Install
 
@@ -65,11 +73,12 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 ### By hand
 
 1. **Fill in your values.** Copy `skills/finops-weekly-values/SKILL.md` and replace every example value: the channel, the AWS connection, the repositories to search, the catalogue cluster, the traffic query and the owners by service. Write none for a source you do not have. `nofire_list_tools` shows which connections offer the Cost Explorer tools.
-2. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `finops-weekly-checks` and `finops-weekly-values`.
-3. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
-4. **Test the draft** with each test in `tests/posts.md`.
-5. **Publish** the agent in the NOFire AI dashboard.
-6. **Add the trigger** on the agent page: a weekly schedule on Monday morning UTC, for example 08:00, with the scheduled run message from your values (`FinOps weekly scheduled run`), posting to your cost channel. Monday gives Cost Explorer a day to settle Saturday.
+2. **Create the workflow.** Create `judge_cost_week` from its `.yaml` file, then add its cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create it before the agent: a spec can only name a workflow that exists.
+3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `finops-weekly-checks` and `finops-weekly-values`.
+4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
+5. **Test the draft** with each test in `tests/posts.md`.
+6. **Publish** the agent in the NOFire AI dashboard.
+7. **Add the trigger** on the agent page: a weekly schedule on Monday morning UTC, for example 08:00, with the scheduled run message from your values (`FinOps weekly scheduled run`), posting to your cost channel. Monday gives Cost Explorer a day to settle Saturday.
 
 ## Change it
 
