@@ -1,0 +1,2812 @@
+[
+  {
+    "name": "1 priced, pool: oversized, CPU floor exactly 100m, below floor, single replica quiet",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "price_vcpu_hour": 0.03125,
+      "price_gib_hour": 0.00390625,
+      "pool_requested_cpu": 8.5,
+      "pool_requested_mem": 12884901888,
+      "pool_node_cpu": 4,
+      "pool_node_mem": 17179869184,
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "base"
+        },
+        {
+          "cpu_p": 0.9,
+          "cpu_pp": 0.9,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "cpuedge"
+        },
+        {
+          "cpu_p": 0.91,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "cpubelow"
+        },
+        {
+          "cpu_p": 0.95,
+          "cpu_pp": 0.95,
+          "cpu_mx": 0.5,
+          "mem_mx": 939524096,
+          "mem_mxp": 939524096,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 1,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "single"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "base",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -38.23
+          },
+          "nodes": {
+            "estimated": true,
+            "nodes_before": 3,
+            "nodes_after": 2,
+            "nodes_freed": 1,
+            "saves_money": true
+          }
+        },
+        {
+          "workload": "cpuedge",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 900,
+            "rec_m": 900,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -100,
+            "capped": false,
+            "fits_node": true,
+            "band": "ok",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -4.56,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -8.57
+          },
+          "nodes": {
+            "estimated": true,
+            "nodes_before": 3,
+            "nodes_after": 3,
+            "nodes_freed": 0,
+            "saves_money": false
+          }
+        },
+        {
+          "workload": "cpubelow",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "below_floor",
+            "base_m": 910,
+            "rec_m": 910,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -90,
+            "capped": false,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no CPU data for the 7 days before: sized from the last 7 alone",
+              "change of 90m is below the absolute floor of 100m",
+              "change of 90m is below the floor of 10 percent of the request (100m)"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -4.11,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -4.01
+          },
+          "nodes": {
+            "estimated": true,
+            "nodes_before": 3,
+            "nodes_after": 3,
+            "nodes_freed": 0,
+            "saves_money": false
+          }
+        },
+        {
+          "workload": "single",
+          "verdict": "quiet",
+          "moves": [],
+          "reasons": [
+            "single replica: any change restarts the only pod"
+          ],
+          "pods": 1,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "below_floor",
+            "base_m": 950,
+            "rec_m": 950,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -50,
+            "capped": false,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "change of 50m is below the absolute floor of 100m",
+              "change of 50m is below the floor of 10 percent of the request (100m)"
+            ]
+          },
+          "memory": {
+            "verdict": "below_floor",
+            "peak_mib": 896,
+            "rec_mib": 1040,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": 16,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "change of 16 MiB is below the absolute floor of 100 MiB",
+              "change of 16 MiB is below the floor of 10 percent of the request (102 MiB)"
+            ]
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -1.14,
+            "memory_usd_month": 0.04,
+            "change_usd_month": 0.0
+          },
+          "nodes": {
+            "estimated": true,
+            "nodes_before": 3,
+            "nodes_after": 3,
+            "nodes_freed": 0,
+            "saves_money": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "base",
+        "cpuedge",
+        "cpubelow"
+      ],
+      "held": [],
+      "unknown": []
+    }
+  },
+  {
+    "name": "2 node unread, unpriced: OOM bump, throttled 2 vs 1 window, capped, unknown",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 524288000,
+          "mem_mxp": 524288000,
+          "cpu_req": 1,
+          "mem_req": 536870912,
+          "mem_lim": 536870912,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "oomup",
+          "oom_lim": 536870912,
+          "oom": 1795400000
+        },
+        {
+          "cpu_p": 0.75,
+          "cpu_pp": 0.75,
+          "cpu_mx": 1.0,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 0.5,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 2,
+          "workload": "thr2",
+          "cpu_lim": 1
+        },
+        {
+          "cpu_p": 0.75,
+          "cpu_pp": 0.75,
+          "cpu_mx": 1.0,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 0.5,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 1,
+          "workload": "thr1",
+          "cpu_lim": 1
+        },
+        {
+          "cpu_p": 0.75,
+          "cpu_pp": 0.75,
+          "cpu_mx": 1.0,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 0.25,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 3,
+          "workload": "capped",
+          "cpu_lim": 0.5
+        },
+        {
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "nousage"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "noreq"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "oomup",
+          "verdict": "undersized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "2026-11-23T02:13:20Z",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "undersized",
+            "peak_mib": 500,
+            "rec_mib": 624,
+            "request_mib": 512,
+            "limit_mib": 512,
+            "limit_after_mib": 624,
+            "gap_mib": 112,
+            "fits_node": false,
+            "band": "ok",
+            "person_decides": true,
+            "reasons": [
+              "OOMKilled at 2026-11-23T02:13:20Z: memory only goes up and its limit never goes down"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "thr2",
+          "verdict": "undersized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "undersized",
+            "base_m": 750,
+            "rec_m": 750,
+            "request_m": 500,
+            "limit_m": 1000,
+            "gap_m": 250,
+            "capped": false,
+            "fits_node": false,
+            "band": "warning",
+            "person_decides": true,
+            "reasons": [
+              "throttled 50 percent at worst, 2 windows of 15 minutes"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "thr1",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 750,
+            "rec_m": 750,
+            "request_m": 500,
+            "limit_m": 1000,
+            "gap_m": 250,
+            "capped": false,
+            "fits_node": false,
+            "band": "warning",
+            "person_decides": false,
+            "reasons": [
+              "throttled once: 50 percent in one window of 15 minutes",
+              "CPU above request, not throttled: noted, not changed"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "capped",
+          "verdict": "undersized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "undersized",
+            "base_m": 750,
+            "rec_m": 500,
+            "request_m": 250,
+            "limit_m": 500,
+            "gap_m": 250,
+            "capped": true,
+            "fits_node": false,
+            "band": "warning",
+            "person_decides": true,
+            "reasons": [
+              "throttled 50 percent at worst, 3 windows of 15 minutes",
+              "CPU need is at the limit: a person decides the limit"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "nousage",
+          "verdict": "unknown",
+          "moves": [],
+          "reasons": [
+            "no CPU and no memory usage data for the last 7 days"
+          ],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "unknown",
+            "base_m": -1,
+            "rec_m": -1,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": 0,
+            "capped": false,
+            "fits_node": false,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no CPU usage data for the last 7 days"
+            ]
+          },
+          "memory": {
+            "verdict": "unknown",
+            "peak_mib": -1,
+            "rec_mib": -1,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": 0,
+            "fits_node": false,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no memory usage data for the last 7 days"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "noreq",
+          "verdict": "unknown",
+          "moves": [],
+          "reasons": [
+            "no CPU or memory request series"
+          ],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "no_request",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": -1,
+            "limit_m": -1,
+            "gap_m": 0,
+            "capped": false,
+            "fits_node": false,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no request set: noted"
+            ]
+          },
+          "memory": {
+            "verdict": "no_request",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": -1,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": 0,
+            "fits_node": false,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no request set: noted"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [
+        "oomup",
+        "thr2",
+        "capped"
+      ],
+      "oversized": [
+        "thr1"
+      ],
+      "held": [],
+      "unknown": [
+        "nousage",
+        "noreq"
+      ]
+    }
+  },
+  {
+    "name": "3 coverage 191 vs 192, startup spike at 4x, VPA Off vs Auto",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 191,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "short191"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 192,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "short192"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 1.0,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "spike4"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 1.0625,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "spike4p"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "vpaoff",
+          "vpa_mode": "Off"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "vpaauto",
+          "vpa_mode": "Auto"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "short191",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "only 191 hours of data, needs 192"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "only 191 hours of data, needs 192"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "short192",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "spike4",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "spike4p",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "startup spike: highest 5 minutes over 4 x the base, sized for startup or burst"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "vpaoff",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "vpaauto",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a VPA in Auto mode sets it"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a VPA in Auto mode sets it"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "short192",
+        "spike4",
+        "spike4p",
+        "vpaoff"
+      ],
+      "held": [
+        "short191",
+        "vpaauto"
+      ],
+      "unknown": []
+    }
+  },
+  {
+    "name": "4 small node: OOM no fit, GOMEMLIMIT, HPA memory, restarts, no CPU request",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 536870912.0,
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 524288000,
+          "mem_mxp": 524288000,
+          "cpu_req": 1,
+          "mem_req": 536870912,
+          "mem_lim": 536870912,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "oomfit",
+          "oom_lim": 536870912,
+          "oom": 1795400000
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "gomem",
+          "gomemlimit_mib": 900
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "hpamem",
+          "hpa_on": "memory"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 3,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "rst"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "noreqcpu"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "oomfit",
+          "verdict": "undersized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "2026-11-23T02:13:20Z",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "undersized",
+            "peak_mib": 500,
+            "rec_mib": 624,
+            "request_mib": 512,
+            "limit_mib": 512,
+            "limit_after_mib": 624,
+            "gap_mib": 112,
+            "fits_node": false,
+            "band": "ok",
+            "person_decides": true,
+            "reasons": [
+              "OOMKilled at 2026-11-23T02:13:20Z: memory only goes up and its limit never goes down"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "gomem",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "below_floor",
+            "peak_mib": 256,
+            "rec_mib": 1008,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -16,
+            "fits_node": false,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "set by the GOMEMLIMIT floor: lower GOMEMLIMIT first",
+              "change of 16 MiB is below the absolute floor of 100 MiB",
+              "change of 16 MiB is below the floor of 10 percent of the request (102 MiB)"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "hpamem",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "an HPA scales on memory"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "rst",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "3 restarts with no OOMKilled: the memory limit never goes down"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "noreqcpu",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "no_request",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": -1,
+            "limit_m": -1,
+            "gap_m": 0,
+            "capped": false,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "no request set: noted"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [
+        "oomfit"
+      ],
+      "oversized": [
+        "gomem",
+        "hpamem",
+        "rst",
+        "noreqcpu"
+      ],
+      "held": [],
+      "unknown": []
+    }
+  },
+  {
+    "name": "5 holds: excluded, job, config unknown, request changed, origin on CPU",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "excluded",
+          "excluded": true
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "job",
+          "is_job": true
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "cfg",
+          "config_unknown": true
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0.25,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "changed"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "origin",
+          "origin_holds": "cpu"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "excluded",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "excluded by a person in gitops"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "excluded by a person in gitops"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "job",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a Job or CronJob"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a Job or CronJob"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "cfg",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "gitops config unread"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "gitops config unread"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "changed",
+          "verdict": "held",
+          "moves": [],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a request changed in the last 14 days"
+            ]
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "a request changed in the last 14 days"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "origin",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "the origin names a reason this window still shows"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "origin"
+      ],
+      "held": [
+        "excluded",
+        "job",
+        "cfg",
+        "changed"
+      ],
+      "unknown": []
+    }
+  },
+  {
+    "name": "6 floor ratio 0.125: exact 10 percent and 100 MiB boundaries",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "policy": {
+        "floor_ratio": 0.125
+      },
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 1627389952,
+          "mem_mxp": 1627389952,
+          "cpu_req": 1,
+          "mem_req": 2147483648,
+          "mem_lim": 2147483648,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "ratiopass"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 1644167168,
+          "mem_mxp": 1644167168,
+          "cpu_req": 1,
+          "mem_req": 2147483648,
+          "mem_lim": 2147483648,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "ratiofail"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 369098752,
+          "mem_mxp": 369098752,
+          "cpu_req": 1,
+          "mem_req": 541065216,
+          "mem_lim": 541065216,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "mem100pass"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 369098752,
+          "mem_mxp": 369098752,
+          "cpu_req": 1,
+          "mem_req": 540016640,
+          "mem_lim": 540016640,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "mem100fail"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "ratiopass",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 1552,
+            "rec_mib": 1792,
+            "request_mib": 2048,
+            "limit_mib": 2048,
+            "limit_after_mib": 1792,
+            "gap_mib": -256,
+            "fits_node": true,
+            "band": "warning",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "ratiofail",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "below_floor",
+            "peak_mib": 1568,
+            "rec_mib": 1808,
+            "request_mib": 2048,
+            "limit_mib": 2048,
+            "limit_after_mib": 2048,
+            "gap_mib": -240,
+            "fits_node": true,
+            "band": "ok",
+            "person_decides": false,
+            "reasons": [
+              "change of 240 MiB is below the floor of 12.5 percent of the request (256 MiB)"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "mem100pass",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 352,
+            "rec_mib": 416,
+            "request_mib": 516,
+            "limit_mib": 516,
+            "limit_after_mib": 416,
+            "gap_mib": -100,
+            "fits_node": true,
+            "band": "ok",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "mem100fail",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "below_floor",
+            "peak_mib": 352,
+            "rec_mib": 416,
+            "request_mib": 515,
+            "limit_mib": 515,
+            "limit_after_mib": 515,
+            "gap_mib": -99,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "change of 99 MiB is below the absolute floor of 100 MiB"
+            ]
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "ratiopass",
+        "ratiofail",
+        "mem100pass",
+        "mem100fail"
+      ],
+      "held": [],
+      "unknown": []
+    }
+  },
+  {
+    "name": "7 untested branches: throttling unread, HPA on CPU, origin memory, raised to request, no limit",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "price_vcpu_hour": 0.03125,
+      "price_gib_hour": 0.00390625,
+      "policy": {},
+      "workloads": [
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr_n": 0,
+          "workload": "thrunread",
+          "cpu_lim": 2
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "hpacpu",
+          "hpa_on": "cpu"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "originmem",
+          "origin_holds": "memory"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 2,
+          "workload": "thrup",
+          "cpu_lim": 2
+        },
+        {
+          "cpu_p": 0.55,
+          "cpu_pp": 0.55,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 0.5,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 2,
+          "workload": "thrbelow",
+          "cpu_lim": 1
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 2147483648,
+          "mem_lim": 2147483648,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "oomreq",
+          "oom_lim": 536870912,
+          "oom": 1795400000
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 524288000,
+          "mem_mxp": 524288000,
+          "cpu_req": 1,
+          "mem_req": 713031680,
+          "mem_lim": 713031680,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "oombelow",
+          "oom_lim": 629145600,
+          "oom": 1795400000
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "nopods"
+        },
+        {
+          "cpu_p": 0.25,
+          "cpu_pp": 0.25,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "nolimit"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "thrunread",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": 2000,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "CPU limit set, throttling unread"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -4.01
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "hpacpu",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "an HPA scales on CPU"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -4.01
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "originmem",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 1024,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "the origin names a reason this window still shows"
+            ]
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -34.22
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "thrup",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 250,
+            "rec_m": 1000,
+            "request_m": 1000,
+            "limit_m": 2000,
+            "gap_m": 0,
+            "capped": false,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "throttled 50 percent at worst, 2 windows of 15 minutes",
+              "change of 0m is below the absolute floor of 100m",
+              "change of 0m is below the floor of 10 percent of the request (100m)"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": 0.0,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -4.01
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "thrbelow",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 550,
+            "rec_m": 550,
+            "request_m": 500,
+            "limit_m": 1000,
+            "gap_m": 50,
+            "capped": false,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "throttled 50 percent at worst, 2 windows of 15 minutes",
+              "change of 50m is below the absolute floor of 100m"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": 2.28,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -4.01
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "oomreq",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "2026-11-23T02:13:20Z",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 256,
+            "rec_mib": 2048,
+            "request_mib": 2048,
+            "limit_mib": 2048,
+            "limit_after_mib": 2048,
+            "gap_mib": 0,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "OOMKilled at 2026-11-23T02:13:20Z: memory only goes up and its limit never goes down",
+              "change of 0 MiB is below the absolute floor of 100 MiB",
+              "change of 0 MiB is below the floor of 10 percent of the request (205 MiB)"
+            ]
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": 0.0,
+            "change_usd_month": -34.22
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "oombelow",
+          "verdict": "oversized",
+          "moves": [
+            "cpu"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "2026-11-23T02:13:20Z",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "held",
+            "peak_mib": 500,
+            "rec_mib": 720,
+            "request_mib": 680,
+            "limit_mib": 680,
+            "limit_after_mib": 680,
+            "gap_mib": 40,
+            "fits_node": true,
+            "band": "none",
+            "person_decides": false,
+            "reasons": [
+              "OOMKilled at 2026-11-23T02:13:20Z: memory only goes up and its limit never goes down",
+              "change of 40 MiB is below the absolute floor of 100 MiB",
+              "change of 40 MiB is below the floor of 10 percent of the request (68 MiB)"
+            ]
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": 0.22,
+            "change_usd_month": -34.22
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "nopods",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 1,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 304,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -17.11,
+            "memory_usd_month": -2.01,
+            "change_usd_month": -19.11
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "nolimit",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 250,
+            "rec_m": 250,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -750,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 304,
+            "request_mib": 1024,
+            "limit_mib": -1,
+            "limit_after_mib": -1,
+            "gap_mib": -720,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": [
+              "no memory limit set: consider limit = request (KRR)"
+            ]
+          },
+          "cost": {
+            "priced": true,
+            "cpu_usd_month": -34.22,
+            "memory_usd_month": -4.01,
+            "change_usd_month": -38.23
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "thrunread",
+        "hpacpu",
+        "originmem",
+        "thrup",
+        "thrbelow",
+        "oomreq",
+        "oombelow",
+        "nopods",
+        "nolimit"
+      ],
+      "held": [],
+      "unknown": []
+    }
+  },
+  {
+    "name": "8 policy overrides: coverage 168, margin 1.25, CPU step 25, startup 8, throttle windows 3",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "node_cpu": 4,
+      "node_mem": 17179869184,
+      "policy": {
+        "min_coverage_hours": 168,
+        "mem_margin": 1.25,
+        "cpu_step_m": 25,
+        "startup_ratio": 8,
+        "throttle_windows": 3
+      },
+      "workloads": [
+        {
+          "cpu_p": 0.26,
+          "cpu_pp": 0.26,
+          "cpu_mx": 1.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 1,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 180,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0,
+          "thr_n": 0,
+          "workload": "ovr"
+        },
+        {
+          "cpu_p": 0.75,
+          "cpu_pp": 0.75,
+          "cpu_mx": 0.5,
+          "mem_mx": 268435456,
+          "mem_mxp": 268435456,
+          "cpu_req": 0.5,
+          "mem_req": 1073741824,
+          "mem_lim": 1073741824,
+          "pods": 2,
+          "cov_h": 336,
+          "req_chg": 0,
+          "rst": 0,
+          "thr": 0.5,
+          "thr_n": 2,
+          "workload": "ovrthr",
+          "cpu_lim": 1
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "workloads": [
+        {
+          "workload": "ovr",
+          "verdict": "oversized",
+          "moves": [
+            "cpu",
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "oversized",
+            "base_m": 260,
+            "rec_m": 275,
+            "request_m": 1000,
+            "limit_m": -1,
+            "gap_m": -725,
+            "capped": false,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 320,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 320,
+            "gap_mib": -704,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        },
+        {
+          "workload": "ovrthr",
+          "verdict": "oversized",
+          "moves": [
+            "memory"
+          ],
+          "reasons": [],
+          "pods": 2,
+          "oom_at": "",
+          "cpu": {
+            "verdict": "held",
+            "base_m": 750,
+            "rec_m": 750,
+            "request_m": 500,
+            "limit_m": 1000,
+            "gap_m": 250,
+            "capped": false,
+            "fits_node": true,
+            "band": "warning",
+            "person_decides": false,
+            "reasons": [
+              "throttled once: 50 percent in one window of 15 minutes",
+              "CPU above request, not throttled: noted, not changed"
+            ]
+          },
+          "memory": {
+            "verdict": "oversized",
+            "peak_mib": 256,
+            "rec_mib": 320,
+            "request_mib": 1024,
+            "limit_mib": 1024,
+            "limit_after_mib": 320,
+            "gap_mib": -704,
+            "fits_node": true,
+            "band": "critical",
+            "person_decides": false,
+            "reasons": []
+          },
+          "cost": {
+            "priced": false
+          },
+          "nodes": {
+            "estimated": false
+          }
+        }
+      ],
+      "undersized": [],
+      "oversized": [
+        "ovr",
+        "ovrthr"
+      ],
+      "held": [],
+      "unknown": []
+    }
+  }
+]

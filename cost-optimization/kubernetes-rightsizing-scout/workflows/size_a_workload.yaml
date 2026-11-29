@@ -1,0 +1,241 @@
+format: 1
+name: size_a_workload
+title: Size CPU and memory requests from 14 days of usage
+description: >-
+  Compute only, no tool calls: it reads nothing. The agent calls it once per
+  run, with every workload in scope. The agent passes the usage numbers it read for
+  each workload (the reads of the rightsizing-checks skill) and the gitops facts;
+  the workflow applies the skill's fixed rule the same way every time. Per
+  workload and resource it returns the recommendation, the gap to the request,
+  the verdict (unknown, no_request, held, below_floor, undersized, oversized),
+  the reasons, the memory limit after the change (the current limit when memory does not move; -1 when no limit is set: it stays unset), whether it fits the largest
+  node, its band and whether a person decides. With prices it adds dollars per
+  month; with node pool totals it estimates whether a node goes away. Every
+  threshold is a policy input with the skill's default, so nothing here is
+  specific to one account. Ranking and the gate stay in the skill.
+inputs:
+  type: object
+  required: [workloads, policy]
+  properties:
+    workloads:
+      type: array
+      description: One row per workload, from the reads of the rightsizing-checks skill. Leave a field out when its read returned no data; never send 0 for no data.
+      minItems: 1
+      maxItems: 50
+      items:
+        type: object
+        required: [workload]
+        properties:
+          workload: {type: string, pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$', description: 'Container name.'}
+          cpu_p: {type: number, minimum: 0, maximum: 10000, description: 'cpu_p: CPU p95 of the busiest pod, last 7 days, cores.'}
+          cpu_pp: {type: number, minimum: 0, maximum: 10000, description: 'cpu_pp: the same for the 7 days before, cores.'}
+          cpu_mx: {type: number, minimum: 0, maximum: 10000, description: 'cpu_mx: highest 5-minute CPU in 14 days, cores.'}
+          mem_mx: {type: number, minimum: 0, maximum: 1099511627776, description: 'mem_mx: max working set of any pod, last 7 days, bytes.'}
+          mem_mxp: {type: number, minimum: 0, maximum: 1099511627776, description: 'mem_mxp: the same for the 7 days before, bytes.'}
+          cpu_req: {type: number, minimum: 0, maximum: 10000, description: 'CPU request now, cores. Leave out when there is no request.'}
+          mem_req: {type: number, minimum: 0, maximum: 1099511627776, description: 'Memory request now, bytes. Leave out when there is no request.'}
+          cpu_lim: {type: number, minimum: 0, maximum: 10000, description: 'CPU limit now, cores. Leave out when there is no limit.'}
+          mem_lim: {type: number, minimum: 0, maximum: 1099511627776, description: 'Memory limit now, bytes. Leave out when there is no limit.'}
+          pods: {type: integer, minimum: 0, maximum: 100000, description: 'Pods now.'}
+          pods_max: {type: integer, minimum: 0, maximum: 100000, description: 'Most pods at one time in 14 days. Echoed only.'}
+          cov_h: {type: number, minimum: 0, maximum: 100000, description: 'Hours with data in 14 days. Left out counts as 0, so the workload is short.'}
+          req_chg: {type: number, minimum: 0, maximum: 1099511627776, description: 'How much any request moved in 14 days; above 0 means it changed.'}
+          oom: {type: integer, minimum: 1, maximum: 4102444800, description: 'Latest hour with an OOMKilled restart, unix seconds. Leave out when there was none.'}
+          oom_lim: {type: number, minimum: 0, maximum: 1099511627776, description: 'Memory limit in an OOMKilled hour, bytes.'}
+          rst: {type: number, minimum: 0, maximum: 10000000, description: 'Restarts in 14 days.'}
+          thr: {type: number, minimum: 0, maximum: 1, description: 'Highest throttled share of CFS periods per 15 minutes, 0 to 1.'}
+          thr_n: {type: integer, minimum: 0, maximum: 100000, description: 'Separate 15-minute windows at the throttle share or more.'}
+          hpa_on: {type: string, enum: [none, cpu, memory, both], description: 'Resources an HPA scales on, from gitops or the hpa read.'}
+          vpa_mode: {type: string, enum: [none, 'Off', Initial, Recreate, Auto, InPlaceOrRecreate, InPlace], description: 'updateMode of a VPA on the workload.'}
+          excluded: {type: boolean, description: 'A person excluded the workload in gitops.'}
+          is_job: {type: boolean, description: 'A Job or CronJob.'}
+          config_unknown: {type: boolean, description: 'A gitops config read failed. Holds every decrease.'}
+          gomemlimit_mib: {type: number, minimum: 1, maximum: 1048576, description: 'GOMEMLIMIT in MiB, when set.'}
+          origin_holds: {type: string, enum: [none, cpu, memory, both], description: 'Resources whose origin pull request names a reason (OOM, throttling, startup, latency, an incident) that this window still shows. The agent judges this.'}
+    node_cpu: {type: number, minimum: 0, maximum: 10000, description: 'Largest node allocatable CPU, cores. Left out: only a decrease fits.'}
+    node_mem: {type: number, minimum: 0, maximum: 1099511627776, description: 'Largest node allocatable memory, bytes. Left out: only a decrease fits.'}
+    price_vcpu_hour: {type: number, minimum: 0, maximum: 1000, description: 'Price of one vCPU for one hour. Give it with price_gib_hour for dollars.'}
+    price_gib_hour: {type: number, minimum: 0, maximum: 1000, description: 'Price of one GiB of memory for one hour.'}
+    pool_requested_cpu: {type: number, minimum: 0, maximum: 10000000, description: 'Sum of CPU requests in the node pool, cores. Give all four pool inputs for the node estimate.'}
+    pool_requested_mem: {type: number, minimum: 0, maximum: 1000000000000000, description: 'Sum of memory requests in the node pool, bytes.'}
+    pool_node_cpu: {type: number, minimum: 0.001, maximum: 10000, description: 'Allocatable CPU of one node in the pool, cores.'}
+    pool_node_mem: {type: number, minimum: 1, maximum: 1099511627776, description: 'Allocatable memory of one node in the pool, bytes.'}
+    policy:
+      type: object
+      description: The rule's numbers. Leave a field out to use the rightsizing-checks default.
+      properties:
+        mem_margin: {type: number, minimum: 1, maximum: 2, description: 'Memory margin over the peak. Default 1.15 (KRR simple).'}
+        min_cpu_m: {type: number, minimum: 1, maximum: 1000, description: 'Smallest CPU recommendation, m. Default 10.'}
+        cpu_step_m: {type: number, minimum: 1, maximum: 100, description: 'CPU rounding step, m. Default 10.'}
+        min_mem_mib: {type: number, minimum: 1, maximum: 4096, description: 'Smallest memory recommendation, MiB. Default 100.'}
+        mem_step_mib: {type: number, minimum: 1, maximum: 256, description: 'Memory rounding step, MiB. Default 16.'}
+        oom_bump_ratio: {type: number, minimum: 1, maximum: 3, description: 'OOM bump ratio. Default 1.2 (VPA).'}
+        oom_bump_min_mib: {type: number, minimum: 0, maximum: 4096, description: 'Smallest OOM bump, MiB. Default 100 (VPA).'}
+        gomemlimit_ratio: {type: number, minimum: 0.5, maximum: 1, description: 'Memory floor is GOMEMLIMIT divided by this. Default 0.9.'}
+        floor_cpu_m: {type: number, minimum: 0, maximum: 10000, description: 'Smallest CPU change that counts, m. Default 100.'}
+        floor_mem_mib: {type: number, minimum: 0, maximum: 100000, description: 'Smallest memory change that counts, MiB. Default 100.'}
+        floor_ratio: {type: number, minimum: 0, maximum: 1, description: 'Smallest change as a share of the request. Default 0.1.'}
+        min_coverage_hours: {type: number, minimum: 0, maximum: 100000, description: 'Fewer hours with data hold a decrease. Default 192 (Goldilocks, VPA).'}
+        throttle_share: {type: number, minimum: 0, maximum: 1, description: 'Throttled share that counts. Default 0.25 (CPUThrottlingHigh).'}
+        throttle_windows: {type: number, minimum: 1, maximum: 1000, description: 'Windows at that share that make it harm. Default 2.'}
+        startup_ratio: {type: number, minimum: 1, maximum: 100, description: 'Highest 5 minutes over this times the base is a startup spike. Default 4.'}
+        band_cpu_ok_m: {type: number, minimum: 0, maximum: 100000, description: 'Default 100.'}
+        band_cpu_warning_m: {type: number, minimum: 0, maximum: 100000, description: 'Default 250.'}
+        band_cpu_critical_m: {type: number, minimum: 0, maximum: 100000, description: 'Default 500.'}
+        band_mem_ok_mib: {type: number, minimum: 0, maximum: 1000000, description: 'Default 100.'}
+        band_mem_warning_mib: {type: number, minimum: 0, maximum: 1000000, description: 'Default 250.'}
+        band_mem_critical_mib: {type: number, minimum: 0, maximum: 1000000, description: 'Default 500.'}
+        hours_per_month: {type: number, minimum: 1, maximum: 1000, description: 'Hours in a month for dollars. Default 730.'}
+outputs:
+  type: object
+  properties:
+    workloads: {type: array, items: {type: object}}
+    undersized: {type: array, items: {type: string}}
+    oversized: {type: array, items: {type: string}}
+    held: {type: array, items: {type: string}}
+    unknown: {type: array, items: {type: string}}
+steps:
+  - id: p
+    name: The rule numbers, with the skill defaults
+    compute: '${{ {"mem_margin": has(inputs.policy.mem_margin) ? double(inputs.policy.mem_margin) : 1.15, "min_cpu_m": has(inputs.policy.min_cpu_m) ? double(inputs.policy.min_cpu_m) : 10.0, "cpu_step_m": has(inputs.policy.cpu_step_m) ? double(inputs.policy.cpu_step_m) : 10.0, "min_mem_mib": has(inputs.policy.min_mem_mib) ? double(inputs.policy.min_mem_mib) : 100.0, "mem_step_mib": has(inputs.policy.mem_step_mib) ? double(inputs.policy.mem_step_mib) : 16.0, "oom_bump_ratio": has(inputs.policy.oom_bump_ratio) ? double(inputs.policy.oom_bump_ratio) : 1.2, "oom_bump_min_mib": has(inputs.policy.oom_bump_min_mib) ? double(inputs.policy.oom_bump_min_mib) : 100.0, "gomemlimit_ratio": has(inputs.policy.gomemlimit_ratio) ? double(inputs.policy.gomemlimit_ratio) : 0.9, "floor_cpu_m": has(inputs.policy.floor_cpu_m) ? double(inputs.policy.floor_cpu_m) : 100.0, "floor_mem_mib": has(inputs.policy.floor_mem_mib) ? double(inputs.policy.floor_mem_mib) : 100.0, "floor_ratio": has(inputs.policy.floor_ratio) ? double(inputs.policy.floor_ratio) : 0.1, "min_coverage_hours": has(inputs.policy.min_coverage_hours) ? double(inputs.policy.min_coverage_hours) : 192.0, "throttle_share": has(inputs.policy.throttle_share) ? double(inputs.policy.throttle_share) : 0.25, "throttle_windows": has(inputs.policy.throttle_windows) ? double(inputs.policy.throttle_windows) : 2.0, "startup_ratio": has(inputs.policy.startup_ratio) ? double(inputs.policy.startup_ratio) : 4.0, "band_cpu_ok_m": has(inputs.policy.band_cpu_ok_m) ? double(inputs.policy.band_cpu_ok_m) : 100.0, "band_cpu_warning_m": has(inputs.policy.band_cpu_warning_m) ? double(inputs.policy.band_cpu_warning_m) : 250.0, "band_cpu_critical_m": has(inputs.policy.band_cpu_critical_m) ? double(inputs.policy.band_cpu_critical_m) : 500.0, "band_mem_ok_mib": has(inputs.policy.band_mem_ok_mib) ? double(inputs.policy.band_mem_ok_mib) : 100.0, "band_mem_warning_mib": has(inputs.policy.band_mem_warning_mib) ? double(inputs.policy.band_mem_warning_mib) : 250.0, "band_mem_critical_mib": has(inputs.policy.band_mem_critical_mib) ? double(inputs.policy.band_mem_critical_mib) : 500.0, "hours_per_month": has(inputs.policy.hours_per_month) ? double(inputs.policy.hours_per_month) : 730.0, "node_cpu": has(inputs.node_cpu) ? double(inputs.node_cpu) * 1000.0 : -1.0, "node_mem": has(inputs.node_mem) ? double(inputs.node_mem) / 1048576.0 : -1.0} }}'
+
+  - id: pf
+    name: The percent floor as text
+    compute: '${{ (int(double(steps.p.output.floor_ratio) * 1000.0 + 0.5) % 10 == 0 ? string(int(double(steps.p.output.floor_ratio) * 1000.0 + 0.5) / 10) : string(int(double(steps.p.output.floor_ratio) * 1000.0 + 0.5) / 10) + "." + string(int(double(steps.p.output.floor_ratio) * 1000.0 + 0.5) % 10)) }}'
+
+  - id: each
+    name: Size each workload
+    for_each:
+      items: '${{ inputs.workloads }}'
+      as: w
+      max_items: 50
+      item_schema:
+        type: object
+        required: [workload]
+        properties:
+          workload: {type: string}
+          cpu_p: {type: number}
+          cpu_pp: {type: number}
+          cpu_mx: {type: number}
+          mem_mx: {type: number}
+          mem_mxp: {type: number}
+          cpu_req: {type: number}
+          mem_req: {type: number}
+          cpu_lim: {type: number}
+          mem_lim: {type: number}
+          cov_h: {type: number}
+          req_chg: {type: number}
+          oom_lim: {type: number}
+          rst: {type: number}
+          thr: {type: number}
+          gomemlimit_mib: {type: number}
+          pods: {type: integer}
+          pods_max: {type: integer}
+          oom: {type: integer}
+          thr_n: {type: integer}
+          hpa_on: {type: string}
+          vpa_mode: {type: string}
+          origin_holds: {type: string}
+          excluded: {type: boolean}
+          is_job: {type: boolean}
+          config_unknown: {type: boolean}
+    steps:
+      - id: n
+        name: Numbers in m and MiB, -1 for no data
+        compute: '${{ {"cpu_p": has(w.cpu_p) ? double(w.cpu_p) : -1.0, "cpu_pp": has(w.cpu_pp) ? double(w.cpu_pp) : -1.0, "cpu_mx": has(w.cpu_mx) ? double(w.cpu_mx) : -1.0, "mem_mx": has(w.mem_mx) ? double(w.mem_mx) / 1048576.0 : -1.0, "mem_mxp": has(w.mem_mxp) ? double(w.mem_mxp) / 1048576.0 : -1.0, "cpu_req": has(w.cpu_req) ? double(w.cpu_req) * 1000.0 : -1.0, "mem_req": has(w.mem_req) ? double(w.mem_req) / 1048576.0 : -1.0, "cpu_lim": has(w.cpu_lim) ? double(w.cpu_lim) * 1000.0 : -1.0, "mem_lim": has(w.mem_lim) ? double(w.mem_lim) / 1048576.0 : -1.0, "pods": has(w.pods) && double(w.pods) > 0.0 ? double(w.pods) : 1.0, "pods_known": has(w.pods) && double(w.pods) > 0.0, "cov_h": has(w.cov_h) ? double(w.cov_h) : 0.0, "req_chg": has(w.req_chg) ? double(w.req_chg) : 0.0, "oom_lim": has(w.oom_lim) ? double(w.oom_lim) / 1048576.0 : -1.0, "rst": has(w.rst) ? double(w.rst) : 0.0, "thr": has(w.thr) ? double(w.thr) : -1.0, "thr_n": has(w.thr_n) ? double(w.thr_n) : 0.0, "gomem": has(w.gomemlimit_mib) ? double(w.gomemlimit_mib) : -1.0} }}'
+      - id: g
+        name: Guards
+        compute: '${{ {"oom": has(w.oom), "rst_unexpl": double(steps.n.output.rst) > 0.0 && !has(w.oom), "throttled": double(steps.n.output.cpu_lim) > 0.0 && double(steps.n.output.thr_n) >= double(steps.p.output.throttle_windows), "thr_once": double(steps.n.output.thr) >= double(steps.p.output.throttle_share) && double(steps.n.output.thr_n) < double(steps.p.output.throttle_windows), "thr_unread": double(steps.n.output.cpu_lim) > 0.0 && double(steps.n.output.thr) < 0.0, "short": double(steps.n.output.cov_h) < double(steps.p.output.min_coverage_hours), "changed": double(steps.n.output.req_chg) > 0.0, "cfg": has(w.config_unknown) && w.config_unknown, "excluded": has(w.excluded) && w.excluded, "job": has(w.is_job) && w.is_job, "vpa": has(w.vpa_mode) && w.vpa_mode in ["Recreate", "Auto", "InPlaceOrRecreate", "InPlace"], "hpa_cpu": has(w.hpa_on) && w.hpa_on in ["cpu", "both"], "hpa_mem": has(w.hpa_on) && w.hpa_on in ["memory", "both"], "origin_cpu": has(w.origin_holds) && w.origin_holds in ["cpu", "both"], "origin_mem": has(w.origin_holds) && w.origin_holds in ["memory", "both"], "cpu_base": double(steps.n.output.cpu_pp) > double(steps.n.output.cpu_p) ? double(steps.n.output.cpu_pp) : double(steps.n.output.cpu_p), "peak": double(steps.n.output.mem_mxp) > double(steps.n.output.mem_mx) ? double(steps.n.output.mem_mxp) : double(steps.n.output.mem_mx), "stop": (!has(w.cpu_p) && !has(w.mem_mx)) || (!has(w.cpu_req) && !has(w.mem_req))} }}'
+      - id: cpu_x
+        name: CPU base or minimum, in rounding steps
+        compute: '${{ (double(steps.g.output.cpu_base) * 1000.0 > double(steps.p.output.min_cpu_m) ? double(steps.g.output.cpu_base) * 1000.0 : double(steps.p.output.min_cpu_m)) / double(steps.p.output.cpu_step_m) - 0.000001 }}'
+      - id: cpu_raw
+        name: CPU rounded up to the step
+        compute: '${{ (double(int(double(steps.cpu_x.output))) < double(steps.cpu_x.output) ? double(int(double(steps.cpu_x.output))) + 1.0 : double(int(double(steps.cpu_x.output)))) * double(steps.p.output.cpu_step_m) }}'
+      - id: cpu_up
+        name: Throttled CPU never goes below the request
+        compute: '${{ steps.g.output.throttled && double(steps.n.output.cpu_req) > double(steps.cpu_raw.output) ? double(steps.n.output.cpu_req) : double(steps.cpu_raw.output) }}'
+      - id: cpu_fin
+        name: Throttled CPU stays at or under its limit
+        compute: '${{ {"capped": steps.g.output.throttled && double(steps.n.output.cpu_lim) > 0.0 && double(steps.cpu_up.output) > double(steps.n.output.cpu_lim), "rec": steps.g.output.throttled && double(steps.n.output.cpu_lim) > 0.0 && double(steps.cpu_up.output) > double(steps.n.output.cpu_lim) ? (double(steps.n.output.cpu_lim) > double(steps.n.output.cpu_req) ? double(steps.n.output.cpu_lim) : double(steps.n.output.cpu_req)) : double(steps.cpu_up.output)} }}'
+      - id: cpu_gap
+        name: CPU gap, spike, step 3 holds, node fit
+        compute: '${{ {"gap": double(steps.cpu_fin.output.rec) - double(steps.n.output.cpu_req), "abs": double(steps.cpu_fin.output.rec) < double(steps.n.output.cpu_req) ? double(steps.n.output.cpu_req) - double(steps.cpu_fin.output.rec) : double(steps.cpu_fin.output.rec) - double(steps.n.output.cpu_req), "spike": double(steps.n.output.cpu_mx) >= 0.0 && double(steps.g.output.cpu_base) > 0.0 && double(steps.n.output.cpu_mx) > double(steps.p.output.startup_ratio) * double(steps.g.output.cpu_base), "hold3": steps.g.output.excluded || steps.g.output.job || steps.g.output.vpa || steps.g.output.hpa_cpu, "fits": double(steps.p.output.node_cpu) >= 0.0 ? double(steps.cpu_fin.output.rec) <= double(steps.p.output.node_cpu) : double(steps.cpu_fin.output.rec) < double(steps.n.output.cpu_req)} }}'
+      - id: cpu_chk
+        name: CPU floors and decrease holds
+        compute: '${{ {"pass": double(steps.cpu_gap.output.abs) >= double(steps.p.output.floor_cpu_m) && double(steps.cpu_gap.output.abs) >= double(steps.p.output.floor_ratio) * double(steps.n.output.cpu_req), "dec_hold": steps.g.output.short || steps.g.output.changed || steps.g.output.cfg || steps.g.output.throttled || steps.g.output.thr_once || steps.g.output.thr_unread || steps.cpu_gap.output.spike || steps.g.output.origin_cpu} }}'
+      - id: cpu_v
+        name: CPU verdict, first match wins
+        compute: '${{ double(steps.n.output.cpu_p) < 0.0 ? "unknown" : (double(steps.n.output.cpu_req) < 0.0 ? "no_request" : (steps.cpu_gap.output.hold3 ? "held" : (!steps.cpu_chk.output.pass ? (steps.g.output.throttled ? "held" : "below_floor") : (double(steps.cpu_gap.output.gap) > 0.0 ? (steps.g.output.throttled ? "undersized" : "held") : (steps.cpu_chk.output.dec_hold ? "held" : "oversized"))))) }}'
+      - id: cpu_why
+        name: Reasons for the cpu result
+        compute: '${{ (double(steps.n.output.cpu_p) < 0.0 ? ["no CPU usage data for the last 7 days"] : []) + (double(steps.n.output.cpu_p) >= 0.0 && double(steps.n.output.cpu_pp) < 0.0 ? ["no CPU data for the 7 days before: sized from the last 7 alone"] : []) + (double(steps.n.output.cpu_req) < 0.0 ? ["no request set: noted"] : []) + (steps.g.output.excluded ? ["excluded by a person in gitops"] : []) + (steps.g.output.job ? ["a Job or CronJob"] : []) + (steps.g.output.vpa ? ["a VPA in " + w.vpa_mode + " mode sets it"] : []) + (steps.g.output.hpa_cpu ? ["an HPA scales on CPU"] : []) + (steps.g.output.throttled ? ["throttled " + string(int(double(steps.n.output.thr) * 100.0 + 0.5)) + " percent at worst, " + string(int(double(steps.n.output.thr_n))) + " windows of 15 minutes"] : []) + (steps.g.output.thr_once ? ["throttled once: " + string(int(double(steps.n.output.thr) * 100.0 + 0.5)) + " percent in one window of 15 minutes"] : []) + (steps.g.output.thr_unread ? ["CPU limit set, throttling unread"] : []) + (steps.cpu_fin.output.capped ? ["CPU need is at the limit: a person decides the limit"] : []) + (steps.cpu_gap.output.spike ? ["startup spike: highest 5 minutes over " + string(int(double(steps.p.output.startup_ratio))) + " x the base, sized for startup or burst"] : []) + (steps.g.output.short ? ["only " + string(int(double(steps.n.output.cov_h))) + " hours of data, needs " + string(int(double(steps.p.output.min_coverage_hours)))] : []) + (steps.g.output.changed ? ["a request changed in the last 14 days"] : []) + (steps.g.output.cfg ? ["gitops config unread"] : []) + (steps.g.output.origin_cpu ? ["the origin names a reason this window still shows"] : []) + (double(steps.n.output.cpu_p) >= 0.0 && double(steps.n.output.cpu_req) >= 0.0 && !steps.cpu_gap.output.hold3 && double(steps.cpu_gap.output.abs) < double(steps.p.output.floor_cpu_m) ? ["change of " + string(int(double(steps.cpu_gap.output.abs) + 0.5)) + "m is below the absolute floor of " + string(int(double(steps.p.output.floor_cpu_m) + 0.5)) + "m"] : []) + (double(steps.n.output.cpu_p) >= 0.0 && double(steps.n.output.cpu_req) >= 0.0 && !steps.cpu_gap.output.hold3 && double(steps.cpu_gap.output.abs) < double(steps.p.output.floor_ratio) * double(steps.n.output.cpu_req) ? ["change of " + string(int(double(steps.cpu_gap.output.abs) + 0.5)) + "m is below the floor of " + steps.pf.output + " percent of the request (" + string(int(double(steps.p.output.floor_ratio) * double(steps.n.output.cpu_req) + 0.5)) + "m)"] : []) + (steps.cpu_v.output == "held" && double(steps.cpu_gap.output.gap) > 0.0 && steps.cpu_chk.output.pass && !steps.g.output.throttled && !steps.cpu_gap.output.hold3 ? ["CPU above request, not throttled: noted, not changed"] : []) }}'
+      - id: cpu
+        name: CPU result
+        compute: '${{ {"verdict": steps.cpu_v.output, "base_m": double(steps.n.output.cpu_p) < 0.0 ? -1 : int(double(steps.g.output.cpu_base) * 1000.0 + 0.5), "rec_m": double(steps.n.output.cpu_p) < 0.0 ? -1 : int(double(steps.cpu_fin.output.rec) + 0.5), "request_m": double(steps.n.output.cpu_req) < 0.0 ? -1 : int(double(steps.n.output.cpu_req) + 0.5), "limit_m": double(steps.n.output.cpu_lim) < 0.0 ? -1 : int(double(steps.n.output.cpu_lim) + 0.5), "gap_m": double(steps.n.output.cpu_req) < 0.0 || double(steps.n.output.cpu_p) < 0.0 ? 0 : int(double(steps.cpu_gap.output.gap) + (double(steps.cpu_gap.output.gap) >= 0.0 ? 0.5 : -0.5)), "capped": steps.cpu_fin.output.capped, "fits_node": double(steps.n.output.cpu_p) >= 0.0 && steps.cpu_gap.output.fits, "band": double(steps.n.output.cpu_req) < 0.0 || double(steps.n.output.cpu_p) < 0.0 ? "none" : (double(steps.cpu_gap.output.abs) >= double(steps.p.output.band_cpu_critical_m) ? "critical" : (double(steps.cpu_gap.output.abs) >= double(steps.p.output.band_cpu_warning_m) ? "warning" : (double(steps.cpu_gap.output.abs) >= double(steps.p.output.band_cpu_ok_m) ? "ok" : "none"))), "person_decides": double(steps.n.output.cpu_p) >= 0.0 && double(steps.n.output.cpu_req) >= 0.0 && steps.g.output.throttled && (steps.cpu_gap.output.hold3 || !steps.cpu_gap.output.fits || steps.cpu_fin.output.capped), "reasons": steps.cpu_why.output} }}'
+      - id: mem_parts
+        name: Memory with margin, GOMEMLIMIT floor and memory used at the OOM
+        compute: '${{ {"m1": double(steps.g.output.peak) * double(steps.p.output.mem_margin), "floorg": double(steps.n.output.gomem) > 0.0 ? double(steps.n.output.gomem) / double(steps.p.output.gomemlimit_ratio) : 0.0, "used": double(steps.n.output.oom_lim) >= 0.0 ? (double(steps.g.output.peak) > double(steps.n.output.oom_lim) ? double(steps.g.output.peak) : double(steps.n.output.oom_lim)) : (double(steps.g.output.peak) > (double(steps.n.output.mem_req) > double(steps.n.output.mem_lim) ? double(steps.n.output.mem_req) : double(steps.n.output.mem_lim)) ? double(steps.g.output.peak) : (double(steps.n.output.mem_req) > double(steps.n.output.mem_lim) ? double(steps.n.output.mem_req) : double(steps.n.output.mem_lim)))} }}'
+      - id: mem_bump
+        name: OOM bump, after OOMKilled only
+        compute: '${{ steps.g.output.oom ? (double(steps.mem_parts.output.used) * double(steps.p.output.oom_bump_ratio) > double(steps.mem_parts.output.used) + double(steps.p.output.oom_bump_min_mib) ? double(steps.mem_parts.output.used) * double(steps.p.output.oom_bump_ratio) : double(steps.mem_parts.output.used) + double(steps.p.output.oom_bump_min_mib)) : 0.0 }}'
+      - id: mem_top
+        name: Highest of margin, minimum, OOM bump and GOMEMLIMIT floor
+        compute: '${{ (double(steps.mem_parts.output.m1) > double(steps.p.output.min_mem_mib) ? double(steps.mem_parts.output.m1) : double(steps.p.output.min_mem_mib)) > (double(steps.mem_bump.output) > double(steps.mem_parts.output.floorg) ? double(steps.mem_bump.output) : double(steps.mem_parts.output.floorg)) ? (double(steps.mem_parts.output.m1) > double(steps.p.output.min_mem_mib) ? double(steps.mem_parts.output.m1) : double(steps.p.output.min_mem_mib)) : (double(steps.mem_bump.output) > double(steps.mem_parts.output.floorg) ? double(steps.mem_bump.output) : double(steps.mem_parts.output.floorg)) }}'
+      - id: mem_x
+        name: Memory in rounding steps
+        compute: '${{ double(steps.mem_top.output) / double(steps.p.output.mem_step_mib) - 0.000001 }}'
+      - id: mem_raw
+        name: Memory rounded up to the step
+        compute: '${{ (double(int(double(steps.mem_x.output))) < double(steps.mem_x.output) ? double(int(double(steps.mem_x.output))) + 1.0 : double(int(double(steps.mem_x.output)))) * double(steps.p.output.mem_step_mib) }}'
+      - id: mem_fin
+        name: After OOMKilled memory never goes below the request
+        compute: '${{ {"rec": steps.g.output.oom && double(steps.n.output.mem_req) > double(steps.mem_raw.output) ? double(steps.n.output.mem_req) : double(steps.mem_raw.output), "gomem_sets": double(steps.mem_parts.output.floorg) > 0.0 && double(steps.mem_parts.output.floorg) >= double(steps.mem_top.output)} }}'
+      - id: mem_gap
+        name: Memory gap, step 3 holds, node fit, limit after
+        compute: '${{ {"gap": double(steps.mem_fin.output.rec) - double(steps.n.output.mem_req), "abs": double(steps.mem_fin.output.rec) < double(steps.n.output.mem_req) ? double(steps.n.output.mem_req) - double(steps.mem_fin.output.rec) : double(steps.mem_fin.output.rec) - double(steps.n.output.mem_req), "hold3": steps.g.output.excluded || steps.g.output.job || steps.g.output.vpa || steps.g.output.hpa_mem, "fits": double(steps.p.output.node_mem) >= 0.0 ? double(steps.mem_fin.output.rec) <= double(steps.p.output.node_mem) : double(steps.mem_fin.output.rec) < double(steps.n.output.mem_req), "limit_after": double(steps.n.output.mem_lim) < 0.0 ? -1.0 : ((steps.g.output.oom || steps.g.output.rst_unexpl) && double(steps.n.output.mem_lim) > double(steps.mem_fin.output.rec) ? double(steps.n.output.mem_lim) : double(steps.mem_fin.output.rec))} }}'
+      - id: mem_chk
+        name: Memory floors and decrease holds
+        compute: '${{ {"pass": double(steps.mem_gap.output.abs) >= double(steps.p.output.floor_mem_mib) && double(steps.mem_gap.output.abs) >= double(steps.p.output.floor_ratio) * double(steps.n.output.mem_req), "dec_hold": steps.g.output.short || steps.g.output.changed || steps.g.output.cfg || steps.g.output.oom || steps.g.output.rst_unexpl || steps.g.output.origin_mem} }}'
+      - id: mem_v
+        name: Memory verdict, first match wins
+        compute: '${{ double(steps.n.output.mem_mx) < 0.0 ? "unknown" : (double(steps.n.output.mem_req) < 0.0 ? "no_request" : (steps.mem_gap.output.hold3 ? "held" : (!steps.mem_chk.output.pass ? (steps.g.output.oom ? "held" : "below_floor") : (double(steps.mem_gap.output.gap) > 0.0 ? "undersized" : (steps.mem_chk.output.dec_hold ? "held" : "oversized"))))) }}'
+      - id: wl
+        name: Workload verdict, first match wins
+        compute: '${{ steps.g.output.stop ? "unknown" : (steps.cpu_v.output == "undersized" || steps.mem_v.output == "undersized" ? "undersized" : (steps.cpu_v.output == "oversized" || steps.mem_v.output == "oversized" ? "oversized" : (steps.cpu_v.output == "unknown" || steps.mem_v.output == "unknown" ? "unknown" : (steps.cpu_v.output in ["held", "no_request"] || steps.mem_v.output in ["held", "no_request"] ? "held" : "quiet")))) }}'
+      - id: mv
+        name: What moves; with one undersized and one oversized only the undersized one
+        compute: '${{ {"cpu": steps.wl.output == steps.cpu_v.output && steps.cpu_v.output in ["undersized", "oversized"], "mem": steps.wl.output == steps.mem_v.output && steps.mem_v.output in ["undersized", "oversized"]} }}'
+      - id: mem_why
+        name: Reasons for the mem result
+        compute: '${{ (double(steps.n.output.mem_mx) < 0.0 ? ["no memory usage data for the last 7 days"] : []) + (double(steps.n.output.mem_mx) >= 0.0 && double(steps.n.output.mem_mxp) < 0.0 ? ["no memory data for the 7 days before: sized from the last 7 alone"] : []) + (double(steps.n.output.mem_req) < 0.0 ? ["no request set: noted"] : []) + (steps.g.output.excluded ? ["excluded by a person in gitops"] : []) + (steps.g.output.job ? ["a Job or CronJob"] : []) + (steps.g.output.vpa ? ["a VPA in " + w.vpa_mode + " mode sets it"] : []) + (steps.g.output.hpa_mem ? ["an HPA scales on memory"] : []) + (steps.g.output.oom ? ["OOMKilled at " + string(timestamp("1970-01-01T00:00:00Z") + duration(string(int(w.oom)) + "s")) + ": memory only goes up and its limit never goes down"] : []) + (steps.g.output.rst_unexpl ? [string(int(double(steps.n.output.rst))) + " restarts with no OOMKilled: the memory limit never goes down"] : []) + (steps.mem_fin.output.gomem_sets ? ["set by the GOMEMLIMIT floor: lower GOMEMLIMIT first"] : []) + (steps.g.output.short ? ["only " + string(int(double(steps.n.output.cov_h))) + " hours of data, needs " + string(int(double(steps.p.output.min_coverage_hours)))] : []) + (steps.g.output.changed ? ["a request changed in the last 14 days"] : []) + (steps.g.output.cfg ? ["gitops config unread"] : []) + (steps.g.output.origin_mem ? ["the origin names a reason this window still shows"] : []) + (double(steps.n.output.mem_mx) >= 0.0 && double(steps.n.output.mem_req) >= 0.0 && !steps.mem_gap.output.hold3 && double(steps.mem_gap.output.abs) < double(steps.p.output.floor_mem_mib) ? ["change of " + string(int(double(steps.mem_gap.output.abs) + 0.5)) + " MiB is below the absolute floor of " + string(int(double(steps.p.output.floor_mem_mib) + 0.5)) + " MiB"] : []) + (double(steps.n.output.mem_mx) >= 0.0 && double(steps.n.output.mem_req) >= 0.0 && !steps.mem_gap.output.hold3 && double(steps.mem_gap.output.abs) < double(steps.p.output.floor_ratio) * double(steps.n.output.mem_req) ? ["change of " + string(int(double(steps.mem_gap.output.abs) + 0.5)) + " MiB is below the floor of " + steps.pf.output + " percent of the request (" + string(int(double(steps.p.output.floor_ratio) * double(steps.n.output.mem_req) + 0.5)) + " MiB)"] : []) + (double(steps.n.output.mem_mx) >= 0.0 && double(steps.n.output.mem_lim) < 0.0 ? ["no memory limit set: consider limit = request (KRR)"] : []) }}'
+      - id: mem
+        name: Memory result
+        compute: '${{ {"verdict": steps.mem_v.output, "peak_mib": double(steps.n.output.mem_mx) < 0.0 ? -1 : int(double(steps.g.output.peak) + 0.5), "rec_mib": double(steps.n.output.mem_mx) < 0.0 ? -1 : int(double(steps.mem_fin.output.rec) + 0.5), "request_mib": double(steps.n.output.mem_req) < 0.0 ? -1 : int(double(steps.n.output.mem_req) + 0.5), "limit_mib": double(steps.n.output.mem_lim) < 0.0 ? -1 : int(double(steps.n.output.mem_lim) + 0.5), "limit_after_mib": !steps.mv.output.mem ? (double(steps.n.output.mem_lim) < 0.0 ? -1 : int(double(steps.n.output.mem_lim) + 0.5)) : (double(steps.n.output.mem_mx) < 0.0 || double(steps.mem_gap.output.limit_after) < 0.0 ? -1 : int(double(steps.mem_gap.output.limit_after) + 0.5)), "gap_mib": double(steps.n.output.mem_req) < 0.0 || double(steps.n.output.mem_mx) < 0.0 ? 0 : int(double(steps.mem_gap.output.gap) + (double(steps.mem_gap.output.gap) >= 0.0 ? 0.5 : -0.5)), "fits_node": double(steps.n.output.mem_mx) >= 0.0 && steps.mem_gap.output.fits, "band": double(steps.n.output.mem_req) < 0.0 || double(steps.n.output.mem_mx) < 0.0 ? "none" : (double(steps.mem_gap.output.abs) >= double(steps.p.output.band_mem_critical_mib) ? "critical" : (double(steps.mem_gap.output.abs) >= double(steps.p.output.band_mem_warning_mib) ? "warning" : (double(steps.mem_gap.output.abs) >= double(steps.p.output.band_mem_ok_mib) ? "ok" : "none"))), "person_decides": double(steps.n.output.mem_mx) >= 0.0 && double(steps.n.output.mem_req) >= 0.0 && steps.g.output.oom && (steps.mem_gap.output.hold3 || !steps.mem_gap.output.fits), "reasons": steps.mem_why.output} }}'
+      - id: cost_raw
+        name: Dollars per month for each resource and for what moves
+        compute: '${{ {"c": has(inputs.price_vcpu_hour) && double(steps.n.output.cpu_req) >= 0.0 && double(steps.n.output.cpu_p) >= 0.0 ? double(steps.cpu_gap.output.gap) / 1000.0 * double(steps.n.output.pods) * double(inputs.price_vcpu_hour) * double(steps.p.output.hours_per_month) : 0.0, "m": has(inputs.price_gib_hour) && double(steps.n.output.mem_req) >= 0.0 && double(steps.n.output.mem_mx) >= 0.0 ? double(steps.mem_gap.output.gap) / 1024.0 * double(steps.n.output.pods) * double(inputs.price_gib_hour) * double(steps.p.output.hours_per_month) : 0.0} }}'
+      - id: cost_tot
+        name: Dollars per month for the change that moves
+        compute: '${{ (steps.mv.output.cpu ? double(steps.cost_raw.output.c) : 0.0) + (steps.mv.output.mem ? double(steps.cost_raw.output.m) : 0.0) }}'
+      - id: cost
+        name: Dollars, rounded to cents, only with both prices
+        compute: '${{ has(inputs.price_vcpu_hour) && has(inputs.price_gib_hour) ? {"priced": true, "cpu_usd_month": double(int(double(steps.cost_raw.output.c) * 100.0 + (double(steps.cost_raw.output.c) >= 0.0 ? 0.5 : -0.5))) / 100.0, "memory_usd_month": double(int(double(steps.cost_raw.output.m) * 100.0 + (double(steps.cost_raw.output.m) >= 0.0 ? 0.5 : -0.5))) / 100.0, "change_usd_month": double(int(double(steps.cost_tot.output) * 100.0 + (double(steps.cost_tot.output) >= 0.0 ? 0.5 : -0.5))) / 100.0} : {"priced": false} }}'
+      - id: nq
+        name: Nodes needed before and after, in node units
+        compute: '${{ has(inputs.pool_requested_cpu) && has(inputs.pool_requested_mem) && has(inputs.pool_node_cpu) && has(inputs.pool_node_mem) ? {"bc": double(inputs.pool_requested_cpu) / double(inputs.pool_node_cpu) - 0.000001, "bm": double(inputs.pool_requested_mem) / double(inputs.pool_node_mem) - 0.000001, "ac": (double(inputs.pool_requested_cpu) + (steps.mv.output.cpu ? double(steps.cpu_gap.output.gap) / 1000.0 * double(steps.n.output.pods) : 0.0)) / double(inputs.pool_node_cpu) - 0.000001, "am": (double(inputs.pool_requested_mem) + (steps.mv.output.mem ? double(steps.mem_gap.output.gap) * 1048576.0 * double(steps.n.output.pods) : 0.0)) / double(inputs.pool_node_mem) - 0.000001} : {"bc": 0.0, "bm": 0.0, "ac": 0.0, "am": 0.0} }}'
+      - id: nc
+        name: Whole nodes
+        compute: '${{ {"bc": double(int(double(steps.nq.output.bc))) < double(steps.nq.output.bc) ? double(int(double(steps.nq.output.bc))) + 1.0 : double(int(double(steps.nq.output.bc))), "bm": double(int(double(steps.nq.output.bm))) < double(steps.nq.output.bm) ? double(int(double(steps.nq.output.bm))) + 1.0 : double(int(double(steps.nq.output.bm))), "ac": double(int(double(steps.nq.output.ac))) < double(steps.nq.output.ac) ? double(int(double(steps.nq.output.ac))) + 1.0 : double(int(double(steps.nq.output.ac))), "am": double(int(double(steps.nq.output.am))) < double(steps.nq.output.am) ? double(int(double(steps.nq.output.am))) + 1.0 : double(int(double(steps.nq.output.am)))} }}'
+      - id: nb
+        name: Nodes by the tighter resource
+        compute: '${{ {"before": double(steps.nc.output.bc) > double(steps.nc.output.bm) ? double(steps.nc.output.bc) : double(steps.nc.output.bm), "after": double(steps.nc.output.ac) > double(steps.nc.output.am) ? double(steps.nc.output.ac) : double(steps.nc.output.am)} }}'
+      - id: nodes
+        name: Node estimate, only with all four pool inputs
+        compute: '${{ has(inputs.pool_requested_cpu) && has(inputs.pool_requested_mem) && has(inputs.pool_node_cpu) && has(inputs.pool_node_mem) ? {"estimated": true, "nodes_before": int(double(steps.nb.output.before)), "nodes_after": int(double(steps.nb.output.after)), "nodes_freed": double(steps.nb.output.before) > double(steps.nb.output.after) ? int(double(steps.nb.output.before) - double(steps.nb.output.after)) : 0, "saves_money": double(steps.nb.output.before) - double(steps.nb.output.after) >= 1.0} : {"estimated": false} }}'
+      - id: row
+        name: The workload row
+        compute: '${{ {"workload": w.workload, "verdict": steps.wl.output, "moves": (steps.mv.output.cpu ? ["cpu"] : []) + (steps.mv.output.mem ? ["memory"] : []), "reasons": (steps.g.output.stop ? [(!has(w.cpu_p) && !has(w.mem_mx)) ? "no CPU and no memory usage data for the last 7 days" : "no CPU or memory request series"] : []) + (steps.n.output.pods_known && double(steps.n.output.pods) == 1.0 ? ["single replica: any change restarts the only pod"] : []), "pods": int(double(steps.n.output.pods)), "oom_at": has(w.oom) ? string(timestamp("1970-01-01T00:00:00Z") + duration(string(int(w.oom)) + "s")) : "", "cpu": steps.cpu.output, "memory": steps.mem.output, "cost": steps.cost.output, "nodes": steps.nodes.output} }}'
+
+  - id: done
+    return: '${{ {"workloads": steps.each.output, "undersized": steps.each.output.filter(r, r.verdict == "undersized").map(r, r.workload), "oversized": steps.each.output.filter(r, r.verdict == "oversized").map(r, r.workload), "held": steps.each.output.filter(r, r.verdict == "held").map(r, r.workload), "unknown": steps.each.output.filter(r, r.verdict == "unknown").map(r, r.workload)} }}'

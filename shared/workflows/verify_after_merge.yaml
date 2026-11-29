@@ -1,0 +1,102 @@
+format: 1
+name: verify_after_merge
+title: Judge a change after its pull request merged
+description: >-
+  Compute only, no tool calls: it reads nothing. After the agent proposed a fix behind Approve
+  and schedule_check woke it some time after the merge, the agent reads each
+  check's value and passes the numbers here. Each check is bad only when its
+  value is beyond the limit and, when a baseline is given, beyond the
+  baseline by the ratio (default 1.5); exactly at the limit or the ratio is
+  ok; a check with no value is unknown, never 0. Returns each check's
+  verdict, the overall keep, propose_going_back or unknown, the worst check
+  (bad first, then unknown, then the ok check closest to its limit) and one
+  line for the agent to post in its thread.
+inputs:
+  type: object
+  required: [title, pr_number, pr_url, checks]
+  properties:
+    title: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9 ._:()/-]{0,79}$', description: 'Short label for the change, such as Rightsize worker.'}
+    pr_number: {type: integer, minimum: 1}
+    pr_url: {type: string, pattern: '^https://[A-Za-z0-9._~:/?#@!&+,;=%-]{1,500}$'}
+    merged_at:
+      type: string
+      description: When the pull request merged, RFC3339. Leave it out to drop the time from the line.
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$'
+    ratio: {type: number, minimum: 1, maximum: 100, description: 'How far beyond the baseline a value must be to count. Default 1.5.'}
+    checks:
+      type: array
+      minItems: 1
+      maxItems: 10
+      items:
+        type: object
+        required: [name, limit, bad_when]
+        properties:
+          name: {type: string, pattern: '^[A-Za-z0-9 ._%/-]{1,80}$'}
+          value: {type: number, description: 'The value read after the merge. Leave it out when the read found no data.'}
+          limit: {type: number}
+          bad_when: {type: string, enum: [above, below]}
+          baseline: {type: number, description: 'The value before the change. Leave it out to judge on the limit alone.'}
+outputs:
+  type: object
+  properties:
+    outcome: {type: string}
+    checks: {type: array, items: {type: object}}
+    worst: {type: object}
+    text: {type: string}
+steps:
+  - id: each
+    name: Judge each check
+    for_each:
+      items: '${{ inputs.checks }}'
+      as: chk
+      max_items: 10
+      item_schema:
+        type: object
+        required: [name, limit, bad_when]
+        properties:
+          name: {type: string}
+          value: {type: number}
+          limit: {type: number}
+          bad_when: {type: string}
+          baseline: {type: number}
+    steps:
+      - id: judge
+        name: Beyond the limit and the baseline
+        compute: '${{ has(chk.value) && (chk.bad_when == "above" ? (double(chk.value) > double(chk.limit) && (!has(chk.baseline) || double(chk.value) > double(chk.baseline) * (has(inputs.ratio) ? double(inputs.ratio) : 1.5))) : (double(chk.value) < double(chk.limit) && (!has(chk.baseline) || double(chk.value) < double(chk.baseline) / (has(inputs.ratio) ? double(inputs.ratio) : 1.5)))) }}'
+      - id: row
+        name: The verdict for this check
+        compute: '${{ !has(chk.value) ? {"name": chk.name, "verdict": "unknown", "reason": "no data", "limit": double(chk.limit), "baseline": has(chk.baseline) ? string(double(chk.baseline)) : "none", "rank": 2.0} : {"name": chk.name, "verdict": steps.judge.output ? "bad" : "ok", "reason": "", "value": double(chk.value), "limit": double(chk.limit), "baseline": has(chk.baseline) ? string(double(chk.baseline)) : "none", "rank": steps.judge.output ? 3.0 : 1.0 + (chk.bad_when == "above" ? (double(chk.limit) > 0.0 ? (double(chk.value) / double(chk.limit) < 0.999 ? double(chk.value) / double(chk.limit) : 0.999) : 0.0) : (double(chk.value) > 0.0 ? (double(chk.limit) / double(chk.value) < 0.999 ? double(chk.limit) / double(chk.value) : 0.999) : 0.0))} }}'
+
+  - id: outcome
+    name: Keep, go back or unknown
+    compute: '${{ {"outcome": steps.each.output.exists(r, r.verdict == "bad") ? "propose_going_back" : (steps.each.output.exists(r, r.verdict == "unknown") ? "unknown" : "keep")} }}'
+    output_schema:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [keep, propose_going_back, unknown]}
+
+  - id: worst
+    name: The check closest to or past its limit
+    compute: '${{ steps.each.output.filter(a, steps.each.output.all(b, double(b.rank) <= double(a.rank)))[0] }}'
+
+  - id: merged
+    name: The merge time for the line
+    compute: '${{ {"part": has(inputs.merged_at) ? " merged " + (int(timestamp(inputs.merged_at)) % 86400 / 3600 < 10 ? "0" : "") + string(int(timestamp(inputs.merged_at)) % 86400 / 3600) + ":" + (int(timestamp(inputs.merged_at)) % 3600 / 60 < 10 ? "0" : "") + string(int(timestamp(inputs.merged_at)) % 3600 / 60) + " UTC" : ""} }}'
+    output_schema:
+      type: object
+      required: [part]
+      properties:
+        part: {type: string}
+
+  - id: summary
+    name: One line that stands alone
+    compute: '${{ {"text": (steps.outcome.output.outcome == "keep" ? "Keep" : (steps.outcome.output.outcome == "unknown" ? "**Unknown**" : "**Propose going back**")) + " | " + inputs.title + " after [#" + string(inputs.pr_number) + "](" + inputs.pr_url + ")" + steps.merged.output.part + " | " + steps.worst.output.name + " " + (steps.worst.output.verdict == "unknown" ? steps.worst.output.reason : string(steps.worst.output.value)) + ", limit " + string(steps.worst.output.limit) + (steps.worst.output.baseline != "none" ? ", before " + steps.worst.output.baseline : "")} }}'
+    output_schema:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, maxLength: 4000}
+
+  - id: done
+    return: {outcome: '${{ steps.outcome.output.outcome }}', checks: '${{ steps.each.output }}', worst: '${{ steps.worst.output }}', text: '${{ steps.summary.output.text }}'}

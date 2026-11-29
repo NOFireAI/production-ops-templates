@@ -6,9 +6,9 @@ Checks every template against FORMAT.md:
   under 12,000 characters, no fenced code blocks.
 - agent.md: spec_version 1, description at most 200 characters, every runbook
   it names exists in the template or in shared/skills, every workflow it
-  names exists in the template.
-- *.cases.json: valid JSON, a list of cases with name, inputs and
-  expected_outcome, unique names.
+  names exists in the template or in shared/workflows.
+- Workflows (template and shared): each *.yaml has a *.cases.json with valid
+  JSON, a list of cases with name, inputs and expected_outcome, unique names.
 - No em dashes in any file.
 
 Optional: set DENYLIST_FILE to a file with one pattern per line (account
@@ -105,11 +105,10 @@ def check_agent(path, shared_skills):
         if runbook not in local_skills and runbook not in shared_skills:
             error(path, f"runbook {runbook!r} not found in skills/ or shared/skills/")
     local_workflows = {p.stem for p in template.glob("workflows/*.yaml")}
+    shared_workflows = {p.stem for p in (ROOT / "shared" / "workflows").glob("*.yaml")}
     for workflow in list_under(fm, "workflows"):
-        if workflow not in local_workflows:
-            error(path, f"workflow {workflow!r} not found in workflows/")
-        elif not (template / "workflows" / f"{workflow}.cases.json").exists():
-            error(path, f"workflow {workflow!r} has no {workflow}.cases.json")
+        if workflow not in local_workflows and workflow not in shared_workflows:
+            error(path, f"workflow {workflow!r} not found in workflows/ or shared/workflows/")
 
 
 def check_cases(path):
@@ -143,8 +142,17 @@ def check_template(template, shared_skills):
         check_skill(skill)
     if (template / "agent.md").exists():
         check_agent(template / "agent.md", shared_skills)
-    for cases in template.glob("workflows/*.cases.json"):
-        check_cases(cases)
+    check_workflows(template / "workflows")
+
+
+def check_workflows(folder):
+    """Every workflow has a cases file with valid cases."""
+    for spec in folder.glob("*.yaml"):
+        cases = folder / f"{spec.stem}.cases.json"
+        if not cases.exists():
+            error(spec, f"no {cases.name}")
+        else:
+            check_cases(cases)
 
 
 def check_text(denylist):
@@ -167,6 +175,7 @@ def main():
     shared_skills = {p.parent.name for p in shared.glob("*/SKILL.md")}
     for skill in shared.glob("*/SKILL.md"):
         check_skill(skill)
+    check_workflows(ROOT / "shared" / "workflows")
     templates = [t for uc in USE_CASES for t in sorted((ROOT / uc).glob("*")) if t.is_dir()]
     if not templates:
         errors.append("no templates found")

@@ -1,0 +1,847 @@
+[
+ {
+  "name": "R1 phase earlier: quiet early, pending with thresholds, unknown",
+  "inputs": {
+   "cadence": "hourly",
+   "end_time": "2026-11-28T10:00:00Z",
+   "rollout": "no",
+   "lines": [
+    {
+     "name": "quiet_early",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 299,
+     "p": 250
+    },
+    {
+     "name": "pending",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25
+    },
+    {
+     "name": "no_total",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 400,
+     "p": 400,
+     "h1": 100,
+     "h2": 100,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 40
+    }
+   ]
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "earlier",
+   "verdict": "pending",
+   "post": false,
+   "reminder": false,
+   "hour": 10,
+   "new_routes": [],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "quiet_early",
+     "state": "quiet"
+    },
+    {
+     "name": "pending",
+     "state": "pending",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "no_total",
+     "state": "unknown",
+     "missing": "this window; ",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": false,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 0.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "R2 states: new, back, burst, seen, grew, ended",
+  "inputs": {
+   "cadence": "hourly",
+   "end_time": "2026-11-28T10:00:00Z",
+   "rollout": "no",
+   "lines": [
+    {
+     "name": "new",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "back",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 1,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "burst",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 24,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "seen",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 1,
+      "on": 1,
+      "anchor": 300,
+      "ended": 1
+     }
+    },
+    {
+     "name": "grew",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 1200,
+     "p": 900,
+     "h1": 100,
+     "h2": 100,
+     "tn": 9600,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 100,
+     "earlier": {
+      "any": 1,
+      "on": 1,
+      "anchor": 300,
+      "ended": 1
+     }
+    },
+    {
+     "name": "ended",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 100,
+     "p": 600,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 10,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 2
+     }
+    }
+   ]
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "suspect",
+   "post": true,
+   "reminder": false,
+   "hour": 10,
+   "new_routes": [],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "new",
+     "state": "new",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "back",
+     "state": "back",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "burst",
+     "state": "burst",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": false,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "seen",
+     "state": "seen",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "grew",
+     "state": "grew",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "ended",
+     "state": "ended",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": false,
+     "still_on": false,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 4.166666666666666
+    }
+   ]
+  }
+ },
+ {
+  "name": "R3 reminder hour: deploy, absorbed, share exactly at its threshold, three baseline sources",
+  "inputs": {
+   "cadence": "hourly",
+   "end_time": "2026-11-28T09:00:00Z",
+   "rollout": "yes",
+   "lines": [
+    {
+     "name": "new_with_rollout",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "absorbed",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 900,
+     "p": 900,
+     "h1": 900,
+     "h2": 900,
+     "tn": 7200,
+     "th1": 7200,
+     "th2": 7200,
+     "tail": 75,
+     "deep": 100,
+     "refs": [
+      {
+       "c": 900,
+       "t": 7200
+      },
+      {
+       "c": 1000,
+       "t": 8000
+      },
+      {
+       "c": 950,
+       "t": 7600
+      }
+     ],
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "share_equal",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 6.25,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "from_reference",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 3000,
+     "p": 0,
+     "h1": 1200,
+     "h2": 1200,
+     "tn": 12000,
+     "th1": 9600,
+     "th2": 9600,
+     "tail": 250,
+     "refs": [
+      {
+       "c": 100,
+       "t": 10000
+      },
+      {
+       "c": 150,
+       "t": 10000
+      },
+      {
+       "c": 120,
+       "t": 10000
+      }
+     ],
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "from_history_2",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 299,
+     "p": 400,
+     "h1": 1000,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 20,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "from_history_1",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 0,
+     "h1": 100,
+     "h2": 1000,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    }
+   ]
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "deploy",
+   "post": true,
+   "reminder": true,
+   "hour": 9,
+   "new_routes": [],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "new_with_rollout",
+     "state": "new",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "absorbed",
+     "state": "absorbed",
+     "threshold": 2700.0,
+     "share_threshold": 17.5,
+     "crossed": false,
+     "still_on": false,
+     "baseline": 900,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "share_equal",
+     "state": "new",
+     "threshold": 300.0,
+     "share_threshold": 12.5,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "from_reference",
+     "state": "new",
+     "threshold": 300.0,
+     "share_threshold": 6.0,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "reference",
+     "share": 25.0
+    },
+    {
+     "name": "from_history_2",
+     "state": "quiet",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": false,
+     "still_on": false,
+     "baseline": 100,
+     "baseline_from": "history 2",
+     "share": 12.458333333333334
+    },
+    {
+     "name": "from_history_1",
+     "state": "new",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history 1",
+     "share": 12.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "R5 unknown: no total, no tail when crossed, earlier incomplete; first missing hour posts",
+  "inputs": {
+   "cadence": "hourly",
+   "end_time": "2026-11-28T10:00:00Z",
+   "rollout": "no",
+   "total_prev_ok": true,
+   "lines": [
+    {
+     "name": "no_total",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 400,
+     "p": 400,
+     "h1": 100,
+     "h2": 100,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 40,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "no_tail",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    },
+    {
+     "name": "part_earlier",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 0
+     }
+    }
+   ]
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "unknown",
+   "post": true,
+   "reminder": false,
+   "hour": 10,
+   "new_routes": [],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "no_total",
+     "state": "unknown",
+     "missing": "this window; ",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": false,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 0.0
+    },
+    {
+     "name": "no_tail",
+     "state": "unknown",
+     "missing": "tail; ",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": false,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "part_earlier",
+     "state": "unknown",
+     "missing": "earlier windows; ",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "R6 weekly: crossed is on without a tail; routes new, at 2x, under 2x",
+  "inputs": {
+   "cadence": "weekly",
+   "end_time": "2026-11-30T08:00:00Z",
+   "lines": [
+    {
+     "name": "probe",
+     "min": 2000,
+     "ratio": 2,
+     "share_points": 2,
+     "n": 4000,
+     "p": 1000,
+     "h1": 1000,
+     "h2": 1000,
+     "tn": 100000,
+     "th1": 100000,
+     "th2": 100000,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 0
+     }
+    }
+   ],
+   "routes": {
+    "labels_now": 40,
+    "labels_before": 40,
+    "grown": [
+     {
+      "route": "/api/v1/a",
+      "growth": 3.5
+     },
+     {
+      "route": "/api/v1/b",
+      "growth": 4,
+      "growth_then": 2
+     },
+     {
+      "route": "/api/v1/c",
+      "growth": 3.75,
+      "growth_then": 2
+     }
+    ]
+   }
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "suspect",
+   "post": true,
+   "reminder": false,
+   "hour": 8,
+   "new_routes": [
+    "/api/v1/a",
+    "/api/v1/b"
+   ],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "probe",
+     "state": "new",
+     "threshold": 2000.0,
+     "share_threshold": 3.0,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 1000,
+     "baseline_from": "history",
+     "share": 4.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "R7 weekly: route label lost is unknown and posts",
+  "inputs": {
+   "cadence": "weekly",
+   "end_time": "2026-11-30T08:00:00Z",
+   "lines": [
+    {
+     "name": "probe",
+     "min": 2000,
+     "ratio": 2,
+     "share_points": 2,
+     "n": 1000,
+     "p": 900
+    }
+   ],
+   "routes": {
+    "labels_now": 0,
+    "labels_before": 40
+   }
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "unknown",
+   "post": true,
+   "reminder": false,
+   "hour": 8,
+   "new_routes": [],
+   "route_label_lost": true,
+   "lines": [
+    {
+     "name": "probe",
+     "state": "quiet"
+    }
+   ]
+  }
+ },
+ {
+  "name": "R8 hourly: seen beats ended, and seen is silent outside the reminder",
+  "inputs": {
+   "cadence": "hourly",
+   "end_time": "2026-11-28T10:00:00Z",
+   "rollout": "no",
+   "lines": [
+    {
+     "name": "seen",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 300,
+     "p": 100,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 25,
+     "earlier": {
+      "any": 1,
+      "on": 1,
+      "anchor": 300,
+      "ended": 1
+     }
+    },
+    {
+     "name": "ended",
+     "min": 300,
+     "ratio": 3,
+     "share_points": 5,
+     "n": 100,
+     "p": 600,
+     "h1": 100,
+     "h2": 100,
+     "tn": 2400,
+     "th1": 1600,
+     "th2": 1600,
+     "tail": 10,
+     "earlier": {
+      "any": 0,
+      "on": 0,
+      "anchor": 0,
+      "ended": 2
+     }
+    }
+   ]
+  },
+  "overrides": {},
+  "expected_outcome": "succeeded",
+  "expect": {
+   "phase": "verdict",
+   "verdict": "seen",
+   "post": false,
+   "reminder": false,
+   "hour": 10,
+   "new_routes": [],
+   "route_label_lost": false,
+   "lines": [
+    {
+     "name": "seen",
+     "state": "seen",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": true,
+     "still_on": true,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 12.5
+    },
+    {
+     "name": "ended",
+     "state": "ended",
+     "threshold": 300.0,
+     "share_threshold": 11.25,
+     "crossed": false,
+     "still_on": false,
+     "baseline": 100,
+     "baseline_from": "history",
+     "share": 4.166666666666666
+    }
+   ]
+  }
+ }
+]

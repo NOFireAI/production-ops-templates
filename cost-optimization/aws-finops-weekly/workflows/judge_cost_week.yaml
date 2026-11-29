@@ -1,0 +1,559 @@
+format: 1
+name: judge_cost_week
+title: Judge one AWS cost week against the 2 weeks before
+description: >-
+  Compute only, no tool calls: it reads nothing. The agent calls it twice on
+  every weekly run. First call without reads: it returns the complete
+  Sunday to Saturday UTC week, the 2 weeks before, the settled days, the month
+  dates and whether the month or a fee week applies, so the agent knows what to
+  read. Second call with the reads: it takes credits, calendar fees and planned
+  spend out, applies the finops-weekly-checks rule to the total and each service
+  above the floor (up, slow drift, step, down, with the kind), judges a credit
+  shrink, the month on the forecast low bound, and the forecast against a
+  monthly budget when one is given, cost per 1,000 requests against last week
+  and tag coverage when they are read, and returns post, quiet or unknown with
+  the numbers, the movers and the usage leads. Every threshold is an input with the
+  skill's default.
+inputs:
+  type: object
+  properties:
+    today: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'Run as if today were this UTC date. Leave out for today.'}
+    as_of: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'A date a person gave: the complete week ending before it.'}
+    week_of: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'week of a date: the Sunday to Saturday week holding it.'}
+    policy:
+      type: object
+      description: The skill's settings. Leave a field out for the default.
+      properties:
+        rise_min_usd: {type: number, minimum: 1, maximum: 1000000, description: 'Default 100 (AWS Cost Anomaly Detection).'}
+        rise_min_pct: {type: number, minimum: 1, maximum: 1000, description: 'Default 40.'}
+        floor_share_pct: {type: number, minimum: 0, maximum: 50, description: 'Default 1: the floor grows to this share of last week.'}
+        drift_min_pct: {type: number, minimum: 0, maximum: 100, description: 'Default 5.'}
+        drift_min_annual_usd: {type: number, minimum: 1, maximum: 100000000, description: 'Default 100000.'}
+        persist_pct: {type: number, minimum: 1, maximum: 100, description: 'Default 25.'}
+        settled_days: {type: integer, minimum: 1, maximum: 6, description: 'Default 5.'}
+        credit_min_share_pct: {type: number, minimum: 1, maximum: 100, description: 'Default 50.'}
+        fee_days: {type: array, minItems: 1, maxItems: 10, items: {type: integer, minimum: 1, maximum: 31}, description: 'Default 1, 6, 7.'}
+        fee_names: {type: string, pattern: '^[A-Za-z0-9 ()|?.*_-]{1,200}$', description: 'RE2 on service names not judged in a fee week. Default (?i)(support|savings plans).'}
+        month_min_usd: {type: number, minimum: 1, maximum: 100000000, description: 'Default 400.'}
+        month_min_pct: {type: number, minimum: 1, maximum: 1000, description: 'Default 40.'}
+        month_from_day: {type: integer, minimum: 1, maximum: 31, description: 'Default 8.'}
+        month_to_day: {type: integer, minimum: 1, maximum: 31, description: 'Default 14.'}
+        max_up: {type: integer, minimum: 1, maximum: 10, description: 'Default 5.'}
+        max_other: {type: integer, minimum: 1, maximum: 10, description: 'Default 3.'}
+        budget_min_pct: {type: number, minimum: 0, maximum: 1000, description: 'Forecast this far over the budget is over. Default 5.'}
+        unit_min_pct: {type: number, minimum: 1, maximum: 1000, description: 'Cost per 1,000 requests up this far, with the total up, is a reason to post. Default 20.'}
+        tag_min_pct: {type: number, minimum: 0, maximum: 100, description: 'Tag coverage under this share is a note, never a post. Default 80.'}
+    reads:
+      type: object
+      description: The Cost Explorer reads for the weeks the first call returned. Leave out for the first call.
+      properties:
+        missing: {type: array, maxItems: 20, items: {type: string, pattern: '^[^\n]{1,300}$'}, description: 'Needed reads that failed, as the skill names them. Any makes the verdict unknown.'}
+        tot: {type: array, minItems: 3, maxItems: 3, items: {type: number, minimum: -100000000, maximum: 100000000}, description: 'Total with credits in: this week, last week, 2 weeks ago.'}
+        split_ok: {type: boolean, description: 'The charge type reads worked.'}
+        cred: {type: array, minItems: 3, maxItems: 3, items: {type: number, minimum: -100000000, maximum: 100000000}, description: 'Sum of credit, refund and discount rows per week (negative).'}
+        fee: {type: array, minItems: 3, maxItems: 3, items: {type: number, minimum: -100000000, maximum: 100000000}, description: 'Sum of fee and support rows per week.'}
+        settled_ok: {type: boolean, description: 'The settled charge type reads worked.'}
+        scred: {type: array, minItems: 2, maxItems: 2, items: {type: number, minimum: -100000000, maximum: 100000000}, description: 'Credits on the settled days this week and the same days last week.'}
+        services:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [name, cur, w1, w2]
+            properties:
+              name: {type: string, pattern: '^[^\n]{1,120}$'}
+              cur: {type: number, minimum: -100000000, maximum: 100000000}
+              w1: {type: number, minimum: -100000000, maximum: 100000000}
+              w2: {type: number, minimum: -100000000, maximum: 100000000}
+        planned:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [service, from, to, usd_per_week]
+            properties:
+              service: {type: string, pattern: '^[^\n]{1,120}$'}
+              from: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+              to: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+              usd_per_week: {type: number, minimum: 0, maximum: 100000000}
+        usage:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [name, cur, w1]
+            properties:
+              name: {type: string, pattern: '^[^\n]{1,200}$'}
+              cur: {type: number, minimum: -100000000, maximum: 100000000}
+              w1: {type: number, minimum: -100000000, maximum: 100000000}
+        month:
+          type: object
+          properties:
+            mtd: {type: number, minimum: -100000000, maximum: 100000000}
+            last: {type: number, minimum: -100000000, maximum: 100000000}
+            fc_lower: {type: number, minimum: -100000000, maximum: 100000000}
+            fc_upper: {type: number, minimum: -100000000, maximum: 100000000}
+            fc_mean: {type: number, minimum: -100000000, maximum: 100000000}
+        budget: {type: number, minimum: 0, maximum: 100000000, description: 'Monthly budget. Leave out when there is none.'}
+        requests_week: {type: number, minimum: 0, maximum: 1000000000000, description: 'Production requests this week. Leave out when not read.'}
+        requests_prev: {type: number, minimum: 0, maximum: 1000000000000, description: 'Production requests last week.'}
+        tags:
+          type: object
+          description: This week's cost grouped by one cost allocation tag. Leave out when not read.
+          properties:
+            key: {type: string, pattern: '^[A-Za-z0-9 _.:/=+@-]{1,128}$'}
+            tagged: {type: number, minimum: -100000000, maximum: 100000000}
+            untagged: {type: number, minimum: -100000000, maximum: 100000000}
+steps:
+  - id: cfg
+    name: The skill's settings, defaults filled in
+    compute: >-
+      ${{ {"rise_min_usd": has(inputs.policy) && has(inputs.policy.rise_min_usd) ? double(inputs.policy.rise_min_usd) : 100.0, "rise_min_pct":
+      has(inputs.policy) && has(inputs.policy.rise_min_pct) ? double(inputs.policy.rise_min_pct) : 40.0, "floor_share_pct": has(inputs.policy) &&
+      has(inputs.policy.floor_share_pct) ? double(inputs.policy.floor_share_pct) : 1.0, "drift_min_pct": has(inputs.policy) &&
+      has(inputs.policy.drift_min_pct) ? double(inputs.policy.drift_min_pct) : 5.0, "drift_min_annual_usd": has(inputs.policy) &&
+      has(inputs.policy.drift_min_annual_usd) ? double(inputs.policy.drift_min_annual_usd) : 100000.0, "persist_pct": has(inputs.policy) &&
+      has(inputs.policy.persist_pct) ? double(inputs.policy.persist_pct) : 25.0, "settled_days": has(inputs.policy) && has(inputs.policy.settled_days)
+      ? int(inputs.policy.settled_days) : 5, "credit_min_share_pct": has(inputs.policy) && has(inputs.policy.credit_min_share_pct) ?
+      double(inputs.policy.credit_min_share_pct) : 50.0, "month_min_usd": has(inputs.policy) && has(inputs.policy.month_min_usd) ?
+      double(inputs.policy.month_min_usd) : 400.0, "month_min_pct": has(inputs.policy) && has(inputs.policy.month_min_pct) ?
+      double(inputs.policy.month_min_pct) : 40.0, "month_from_day": has(inputs.policy) && has(inputs.policy.month_from_day) ?
+      int(inputs.policy.month_from_day) : 8, "month_to_day": has(inputs.policy) && has(inputs.policy.month_to_day) ? int(inputs.policy.month_to_day) :
+      14, "max_up": has(inputs.policy) && has(inputs.policy.max_up) ? int(inputs.policy.max_up) : 5, "max_other": has(inputs.policy) &&
+      has(inputs.policy.max_other) ? int(inputs.policy.max_other) : 3, "budget_min_pct": has(inputs.policy) && has(inputs.policy.budget_min_pct) ?
+      double(inputs.policy.budget_min_pct) : 5.0, "unit_min_pct": has(inputs.policy) && has(inputs.policy.unit_min_pct) ?
+      double(inputs.policy.unit_min_pct) : 20.0, "tag_min_pct": has(inputs.policy) && has(inputs.policy.tag_min_pct) ?
+      double(inputs.policy.tag_min_pct) : 80.0, "fee_days": has(inputs.policy) && has(inputs.policy.fee_days) ? inputs.policy.fee_days.map(x, int(x))
+      : [1, 6, 7], "fee_names": has(inputs.policy) && has(inputs.policy.fee_names) ? inputs.policy.fee_names : "(?i)(support|savings plans)" } }}
+    output_schema: {type: object}
+  - id: day
+    name: Today, as_of and week_of as day numbers
+    compute: >-
+      ${{ {"today": has(inputs.today) ? (int(timestamp(inputs.today + "T00:00:00Z")) / 86400) : int(now) / 86400, "as": has(inputs.as_of) ?
+      (int(timestamp(inputs.as_of + "T00:00:00Z")) / 86400) : 0, "wk": has(inputs.week_of) ? (int(timestamp(inputs.week_of + "T00:00:00Z")) / 86400) :
+      0 } }}
+    output_schema: {type: object}
+  - id: win1
+    name: Week end and first of this month
+    compute: >-
+      ${{ {"end": has(inputs.week_of) ? steps.day.output.wk + 7 - (((steps.day.output.wk) + 4) % 7) : (has(inputs.as_of) ? (steps.day.output.as - 1) -
+      (((steps.day.output.as - 1) + 4) % 7) : (steps.day.output.today - 1) - (((steps.day.output.today - 1) + 4) % 7)), "today_end":
+      (steps.day.output.today - 1) - (((steps.day.output.today - 1) + 4) % 7), "ms": steps.day.output.today - ((timestamp("1970-01-01T00:00:00Z") +
+      duration(string((steps.day.output.today) * 86400) + "s")).getDate() - 1) } }}
+    output_schema: {type: object}
+  - id: win2
+    name: Weeks, month dates and the fee week
+    compute: >-
+      ${{ {"end": steps.win1.output.end, "w0": steps.win1.output.end - 7, "w1": steps.win1.output.end - 14, "w2": steps.win1.output.end - 21,
+      "complete": steps.win1.output.end <= steps.day.output.today - 1, "past": steps.win1.output.end < steps.win1.output.today_end, "ms":
+      steps.win1.output.ms, "lms": (steps.win1.output.ms - 1) - ((timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win1.output.ms - 1) *
+      86400) + "s")).getDate() - 1), "nms": (steps.win1.output.ms + 32) - ((timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win1.output.ms
+      + 32) * 86400) + "s")).getDate() - 1), "fee_week": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].exists(i, steps.cfg.output.fee_days.exists(f,
+      f == (timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win1.output.end - 14 + i) * 86400) + "s")).getDate())), "dom":
+      (timestamp("1970-01-01T00:00:00Z") + duration(string((steps.day.output.today) * 86400) + "s")).getDate() } }}
+    output_schema: {type: object}
+  - id: wout
+    name: The windows as RFC3339
+    compute: >-
+      ${{ {"end": string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.end) * 86400) + "s")), "w0":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.w0) * 86400) + "s")), "w1":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.w1) * 86400) + "s")), "w2":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.w2) * 86400) + "s")), "settled_end":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.w0 + steps.cfg.output.settled_days) * 86400) + "s")),
+      "settled1_end": string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.w1 + steps.cfg.output.settled_days) * 86400) +
+      "s")), "month_start": string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.ms) * 86400) + "s")), "last_month_start":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.lms) * 86400) + "s")), "next_month_start":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.nms) * 86400) + "s")), "mtd_end":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.day.output.today + 1) * 86400) + "s")), "ready_on":
+      string(timestamp("1970-01-01T00:00:00Z") + duration(string((steps.win2.output.end + 1) * 86400) + "s")), "complete": steps.win2.output.complete,
+      "past": steps.win2.output.past, "fee_week": steps.win2.output.fee_week, "month_window": !steps.win2.output.past && steps.win2.output.dom >=
+      steps.cfg.output.month_from_day && steps.win2.output.dom <= steps.cfg.output.month_to_day } }}
+    output_schema: {type: object}
+  - id: cfgchk
+    name: Settings that cannot work together
+    compute: >-
+      ${{ (steps.cfg.output.month_from_day <= steps.cfg.output.month_to_day ? [] : ["skill: month from_day " + string(steps.cfg.output.month_from_day)
+      + " is after to_day " + string(steps.cfg.output.month_to_day)]) + (steps.cfg.output.fee_days.exists(x, size(steps.cfg.output.fee_days.filter(y,
+      y == x)) > 1) ? ["skill: fees days lists a day twice"] : []) }}
+    output_schema: {type: array}
+  - id: end_cfg
+    if: '${{ size(steps.cfgchk.output) > 0 }}'
+    return: {phase: judge, verdict: unknown, reasons: [], missing: '${{ steps.cfgchk.output }}', windows: '${{ steps.wout.output }}'}
+  - id: end_incomplete
+    if: '${{ !steps.wout.output.complete }}'
+    return: {phase: windows, verdict: not_complete, reasons: [], missing: [], windows: '${{ steps.wout.output }}'}
+  - id: end_windows
+    if: '${{ !has(inputs.reads) }}'
+    return: {phase: windows, verdict: read, reasons: [], missing: [], windows: '${{ steps.wout.output }}'}
+  - id: end_missing
+    if: '${{ has(inputs.reads.missing) && size(inputs.reads.missing) > 0 }}'
+    return: {phase: judge, verdict: unknown, reasons: [], missing: '${{ inputs.reads.missing }}', windows: '${{ steps.wout.output }}'}
+  - id: need_tot
+    check: '${{ has(inputs.reads.tot) }}'
+    message: The reads need tot, the 3 weekly totals.
+  - id: n0
+    name: Totals and which charge type reads worked
+    compute: >-
+      ${{ {"t0": double(inputs.reads.tot[0]), "t1": double(inputs.reads.tot[1]), "t2": double(inputs.reads.tot[2]), "split":
+      has(inputs.reads.split_ok) && inputs.reads.split_ok && has(inputs.reads.cred) && has(inputs.reads.fee), "sok": has(inputs.reads.settled_ok) &&
+      inputs.reads.settled_ok && has(inputs.reads.scred) } }}
+    output_schema: {type: object}
+  - id: n1
+    name: Credits, fees and settled credits per week
+    compute: >-
+      ${{ {"c0": (steps.n0.output.split ? double(inputs.reads.cred[0]) : 0.0), "c1": (steps.n0.output.split ? double(inputs.reads.cred[1]) : 0.0),
+      "c2": (steps.n0.output.split ? double(inputs.reads.cred[2]) : 0.0), "f0": (steps.n0.output.split ? double(inputs.reads.fee[0]) : 0.0), "f1":
+      (steps.n0.output.split ? double(inputs.reads.fee[1]) : 0.0), "f2": (steps.n0.output.split ? double(inputs.reads.fee[2]) : 0.0), "s0":
+      steps.n0.output.sok ? double(inputs.reads.scred[0]) : 0.0, "s1": steps.n0.output.sok ? double(inputs.reads.scred[1]) : 0.0 } }}
+    output_schema: {type: object}
+  - id: n2
+    name: Totals without credits, and the fee and credit parts
+    compute: >-
+      ${{ {"cur": double(steps.n0.output.t0) - double(steps.n1.output.c0), "w1": double(steps.n0.output.t1) - double(steps.n1.output.c1), "w2":
+      double(steps.n0.output.t2) - double(steps.n1.output.c2), "fp1": (steps.win2.output.fee_week && steps.n0.output.split) ?
+      ((double(steps.n1.output.f0) - double(steps.n1.output.f1)) > 0.0 ? (double(steps.n1.output.f0) - double(steps.n1.output.f1)) : 0.0) : 0.0,
+      "fp2": (steps.win2.output.fee_week && steps.n0.output.split) ? ((double(steps.n1.output.f0) - double(steps.n1.output.f2)) > 0.0 ?
+      (double(steps.n1.output.f0) - double(steps.n1.output.f2)) : 0.0) : 0.0, "cp1": ((double(steps.n1.output.c0) - double(steps.n1.output.c1)) > 0.0
+      ? (double(steps.n1.output.c0) - double(steps.n1.output.c1)) : 0.0), "cp2": ((double(steps.n1.output.c0) - double(steps.n1.output.c2)) > 0.0 ?
+      (double(steps.n1.output.c0) - double(steps.n1.output.c2)) : 0.0) } }}
+    output_schema: {type: object}
+  - id: flr
+    name: Dollar floor, grown with last week's total
+    compute: >-
+      ${{ {"F": double(steps.n2.output.w1) * double(steps.cfg.output.floor_share_pct) / 100.0 > double(steps.cfg.output.rise_min_usd) ?
+      double(steps.n2.output.w1) * double(steps.cfg.output.floor_share_pct) / 100.0 : double(steps.cfg.output.rise_min_usd) } }}
+    output_schema: {type: object}
+  - id: pl
+    name: Planned spend lines and the weeks they overlap
+    compute: >-
+      ${{ has(inputs.reads.planned) ? inputs.reads.planned.map(l, {"svc": l.service, "u": double(l.usd_per_week), "o0": (int(timestamp(l.from +
+      "T00:00:00Z")) / 86400) <= steps.win2.output.w0 + 6 && (int(timestamp(l.to + "T00:00:00Z")) / 86400) >= steps.win2.output.w0, "o1":
+      (int(timestamp(l.from + "T00:00:00Z")) / 86400) <= steps.win2.output.w1 + 6 && (int(timestamp(l.to + "T00:00:00Z")) / 86400) >=
+      steps.win2.output.w1, "o2": (int(timestamp(l.from + "T00:00:00Z")) / 86400) <= steps.win2.output.w2 + 6 && (int(timestamp(l.to + "T00:00:00Z"))
+      / 86400) >= steps.win2.output.w2 }) : [] }}
+    output_schema: {type: array}
+  - id: tplan
+    name: Planned spend per week, every line
+    compute: >-
+      ${{ {"p0": ((size(steps.pl.output) > 0 && steps.pl.output[0].o0 ? double(steps.pl.output[0].u) : 0.0) + (size(steps.pl.output) > 1 &&
+      steps.pl.output[1].o0 ? double(steps.pl.output[1].u) : 0.0) + (size(steps.pl.output) > 2 && steps.pl.output[2].o0 ? double(steps.pl.output[2].u)
+      : 0.0) + (size(steps.pl.output) > 3 && steps.pl.output[3].o0 ? double(steps.pl.output[3].u) : 0.0) + (size(steps.pl.output) > 4 &&
+      steps.pl.output[4].o0 ? double(steps.pl.output[4].u) : 0.0)), "p1": ((size(steps.pl.output) > 0 && steps.pl.output[0].o1 ?
+      double(steps.pl.output[0].u) : 0.0) + (size(steps.pl.output) > 1 && steps.pl.output[1].o1 ? double(steps.pl.output[1].u) : 0.0) +
+      (size(steps.pl.output) > 2 && steps.pl.output[2].o1 ? double(steps.pl.output[2].u) : 0.0) + (size(steps.pl.output) > 3 && steps.pl.output[3].o1
+      ? double(steps.pl.output[3].u) : 0.0) + (size(steps.pl.output) > 4 && steps.pl.output[4].o1 ? double(steps.pl.output[4].u) : 0.0)), "p2":
+      ((size(steps.pl.output) > 0 && steps.pl.output[0].o2 ? double(steps.pl.output[0].u) : 0.0) + (size(steps.pl.output) > 1 && steps.pl.output[1].o2
+      ? double(steps.pl.output[1].u) : 0.0) + (size(steps.pl.output) > 2 && steps.pl.output[2].o2 ? double(steps.pl.output[2].u) : 0.0) +
+      (size(steps.pl.output) > 3 && steps.pl.output[3].o2 ? double(steps.pl.output[3].u) : 0.0) + (size(steps.pl.output) > 4 && steps.pl.output[4].o2
+      ? double(steps.pl.output[4].u) : 0.0)) } }}
+    output_schema: {type: object}
+  - id: tplan2
+    name: Planned parts for the total
+    compute: >-
+      ${{ {"pp1": ((double(steps.tplan.output.p0) - double(steps.tplan.output.p1)) > 0.0 ? (double(steps.tplan.output.p0) -
+      double(steps.tplan.output.p1)) : 0.0), "pp2": ((double(steps.tplan.output.p0) - double(steps.tplan.output.p2)) > 0.0 ?
+      (double(steps.tplan.output.p0) - double(steps.tplan.output.p2)) : 0.0) } }}
+    output_schema: {type: object}
+  - id: tot_a
+    name: The total, changes and parts
+    compute: >-
+      ${{ {"cur": double(steps.n2.output.cur), "w1": double(steps.n2.output.w1), "w2": double(steps.n2.output.w2), "d1": (double(steps.n2.output.cur)
+      - double(steps.n2.output.w1)), "d2": (double(steps.n2.output.cur) - double(steps.n2.output.w2)), "a1": ((double(steps.n2.output.cur) -
+      double(steps.n2.output.w1)) - double(steps.n2.output.fp1) - 0.0 - double(steps.tplan2.output.pp1)), "a2": ((double(steps.n2.output.cur) -
+      double(steps.n2.output.w2)) - double(steps.n2.output.fp2) - 0.0 - double(steps.tplan2.output.pp2)), "fee": double(steps.n2.output.fp1) +
+      double(steps.n2.output.fp2), "cred": 0.0 + 0.0, "plan": double(steps.tplan2.output.pp1) + double(steps.tplan2.output.pp2) } }}
+    output_schema: {type: object}
+  - id: tot_r
+    name: The total, raw and adjusted rise tests
+    compute: >-
+      ${{ {"raw": double(steps.tot_a.output.d1) >= double(steps.flr.output.F) && double(steps.tot_a.output.d1) >=
+      double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.tot_a.output.w1) && double(steps.tot_a.output.d2) >= double(steps.flr.output.F) &&
+      double(steps.tot_a.output.d2) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.tot_a.output.w2), "adj":
+      double(steps.tot_a.output.a1) >= double(steps.flr.output.F) && double(steps.tot_a.output.a1) >= double(steps.cfg.output.rise_min_pct) / 100.0 *
+      double(steps.tot_a.output.w1) && double(steps.tot_a.output.a2) >= double(steps.flr.output.F) && double(steps.tot_a.output.a2) >=
+      double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.tot_a.output.w2) } }}
+    output_schema: {type: object}
+  - id: tot_b
+    name: The total, up, drift, down
+    compute: >-
+      ${{ {"up": (!false && steps.tot_r.output.adj), "drift": (!false && !(!false && steps.tot_r.output.adj) && double(steps.tot_a.output.a1) > 0.0 &&
+      double(steps.tot_a.output.w1) > double(steps.tot_a.output.w2) && (double(steps.tot_a.output.w1) - double(steps.tot_a.output.w2)) >=
+      double(steps.cfg.output.persist_pct) / 100.0 * double(steps.tot_a.output.a1) && double(steps.tot_a.output.a1) >=
+      double(steps.cfg.output.persist_pct) / 100.0 * (double(steps.tot_a.output.w1) - double(steps.tot_a.output.w2)) && double(steps.tot_a.output.a2)
+      * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) && double(steps.tot_a.output.a2) >= double(steps.cfg.output.drift_min_pct) / 100.0 *
+      double(steps.tot_a.output.w2) && double(steps.tot_a.output.a2) >= double(steps.flr.output.F)), "ban": false, "down": (0.0 -
+      double(steps.tot_a.output.d1)) >= double(steps.flr.output.F) && (0.0 - double(steps.tot_a.output.d1)) >= double(steps.cfg.output.rise_min_pct) /
+      100.0 * double(steps.tot_a.output.w1) } }}
+    output_schema: {type: object}
+  - id: tot_c
+    name: The total, row and kind
+    compute: >-
+      ${{ {"key": "total", "cur": double(steps.tot_a.output.cur), "w1": double(steps.tot_a.output.w1), "w2": double(steps.tot_a.output.w2), "d1":
+      double(steps.tot_a.output.d1), "d2": double(steps.tot_a.output.d2), "a1": double(steps.tot_a.output.a1), "a2": double(steps.tot_a.output.a2),
+      "fee_part": double(steps.tot_a.output.fee), "credit_part": double(steps.tot_a.output.cred), "planned_part": double(steps.tot_a.output.plan),
+      "raw_up": steps.tot_r.output.raw, "up": steps.tot_b.output.up, "drift": steps.tot_b.output.drift, "step": (!steps.tot_b.output.ban &&
+      !steps.tot_b.output.up && !steps.tot_b.output.drift && double(steps.tot_a.output.a1) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) &&
+      double(steps.tot_a.output.a2) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd)), "down": steps.tot_b.output.down, "kind":
+      steps.tot_r.output.raw && (steps.tot_b.output.ban || (!steps.tot_r.output.adj && double(steps.tot_a.output.fee) > 0.0 &&
+      double(steps.tot_a.output.fee) >= double(steps.tot_a.output.cred) && double(steps.tot_a.output.fee) >= double(steps.tot_a.output.plan))) ?
+      "calendar fee" : (steps.tot_r.output.raw && !steps.tot_r.output.adj && double(steps.tot_a.output.plan) > 0.0 && double(steps.tot_a.output.plan)
+      >= double(steps.tot_a.output.cred) ? "planned" : (steps.tot_r.output.raw && !steps.tot_r.output.adj ? "credit change" : (steps.tot_b.output.up
+      && double(steps.tot_a.output.w1) == 0.0 && double(steps.tot_a.output.w2) == 0.0 ? "new" : (steps.tot_b.output.up &&
+      (double(steps.tot_a.output.w1) - double(steps.tot_a.output.w2)) >= double(steps.flr.output.F) && (double(steps.tot_a.output.w1) -
+      double(steps.tot_a.output.w2)) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.tot_a.output.w2) ? "up 2 weeks in a row" :
+      (steps.tot_b.output.up ? "up this week" : (steps.tot_b.output.drift ? "slow drift" : ((!steps.tot_b.output.ban && !steps.tot_b.output.up &&
+      !steps.tot_b.output.drift && double(steps.tot_a.output.a1) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) &&
+      double(steps.tot_a.output.a2) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd)) ? "step" : (steps.tot_b.output.down ? "down" :
+      "none")))))))), "pct": double(steps.tot_a.output.w1) > 0.0 ? double(steps.tot_a.output.d1) / double(steps.tot_a.output.w1) * 100.0 : -1.0,
+      "new": double(steps.tot_a.output.w1) == 0.0, "annual": double(steps.tot_a.output.d2) * 52.0 } }}
+    output_schema: {type: object}
+  - id: svc
+    name: Each service at or above the floor
+    for_each:
+      items: '${{ has(inputs.reads.services) ? inputs.reads.services.filter(s, double(s.cur) >= double(steps.flr.output.F) || double(s.w1) >= double(steps.flr.output.F)) : [] }}'
+      as: sv
+      max_items: 50
+      item_schema:
+        type: object
+        required: [name, cur, w1, w2]
+        properties:
+          name: {type: string}
+          cur: {type: number}
+          w1: {type: number}
+          w2: {type: number}
+    steps:
+      - id: s_pl
+        name: Its planned spend and whether it is a fee service in a fee week
+        compute: >-
+          ${{ {"p0": ((size(steps.pl.output) > 0 && steps.pl.output[0].o0 && steps.pl.output[0].svc == sv.name ? double(steps.pl.output[0].u) : 0.0) +
+          (size(steps.pl.output) > 1 && steps.pl.output[1].o0 && steps.pl.output[1].svc == sv.name ? double(steps.pl.output[1].u) : 0.0) +
+          (size(steps.pl.output) > 2 && steps.pl.output[2].o0 && steps.pl.output[2].svc == sv.name ? double(steps.pl.output[2].u) : 0.0) +
+          (size(steps.pl.output) > 3 && steps.pl.output[3].o0 && steps.pl.output[3].svc == sv.name ? double(steps.pl.output[3].u) : 0.0) +
+          (size(steps.pl.output) > 4 && steps.pl.output[4].o0 && steps.pl.output[4].svc == sv.name ? double(steps.pl.output[4].u) : 0.0)), "p1":
+          ((size(steps.pl.output) > 0 && steps.pl.output[0].o1 && steps.pl.output[0].svc == sv.name ? double(steps.pl.output[0].u) : 0.0) +
+          (size(steps.pl.output) > 1 && steps.pl.output[1].o1 && steps.pl.output[1].svc == sv.name ? double(steps.pl.output[1].u) : 0.0) +
+          (size(steps.pl.output) > 2 && steps.pl.output[2].o1 && steps.pl.output[2].svc == sv.name ? double(steps.pl.output[2].u) : 0.0) +
+          (size(steps.pl.output) > 3 && steps.pl.output[3].o1 && steps.pl.output[3].svc == sv.name ? double(steps.pl.output[3].u) : 0.0) +
+          (size(steps.pl.output) > 4 && steps.pl.output[4].o1 && steps.pl.output[4].svc == sv.name ? double(steps.pl.output[4].u) : 0.0)), "p2":
+          ((size(steps.pl.output) > 0 && steps.pl.output[0].o2 && steps.pl.output[0].svc == sv.name ? double(steps.pl.output[0].u) : 0.0) +
+          (size(steps.pl.output) > 1 && steps.pl.output[1].o2 && steps.pl.output[1].svc == sv.name ? double(steps.pl.output[1].u) : 0.0) +
+          (size(steps.pl.output) > 2 && steps.pl.output[2].o2 && steps.pl.output[2].svc == sv.name ? double(steps.pl.output[2].u) : 0.0) +
+          (size(steps.pl.output) > 3 && steps.pl.output[3].o2 && steps.pl.output[3].svc == sv.name ? double(steps.pl.output[3].u) : 0.0) +
+          (size(steps.pl.output) > 4 && steps.pl.output[4].o2 && steps.pl.output[4].svc == sv.name ? double(steps.pl.output[4].u) : 0.0)), "ban":
+          steps.win2.output.fee_week && sv.name.matches(steps.cfg.output.fee_names) } }}
+      - id: s_pl2
+        name: Its planned parts
+        compute: >-
+          ${{ {"pp1": ((double(steps.s_pl.output.p0) - double(steps.s_pl.output.p1)) > 0.0 ? (double(steps.s_pl.output.p0) -
+          double(steps.s_pl.output.p1)) : 0.0), "pp2": ((double(steps.s_pl.output.p0) - double(steps.s_pl.output.p2)) > 0.0 ?
+          (double(steps.s_pl.output.p0) - double(steps.s_pl.output.p2)) : 0.0), "ban": steps.s_pl.output.ban } }}
+      - id: s_a
+        name: Its changes and parts
+        compute: >-
+          ${{ {"cur": double(sv.cur), "w1": double(sv.w1), "w2": double(sv.w2), "d1": (double(sv.cur) - double(sv.w1)), "d2": (double(sv.cur) -
+          double(sv.w2)), "a1": ((double(sv.cur) - double(sv.w1)) - double(steps.n2.output.fp1) - double(steps.n2.output.cp1) -
+          double(steps.s_pl2.output.pp1)), "a2": ((double(sv.cur) - double(sv.w2)) - double(steps.n2.output.fp2) - double(steps.n2.output.cp2) -
+          double(steps.s_pl2.output.pp2)), "fee": double(steps.n2.output.fp1) + double(steps.n2.output.fp2), "cred": double(steps.n2.output.cp1) +
+          double(steps.n2.output.cp2), "plan": double(steps.s_pl2.output.pp1) + double(steps.s_pl2.output.pp2) } }}
+      - id: s_r
+        name: Raw and adjusted rise tests
+        compute: >-
+          ${{ {"raw": double(steps.s_a.output.d1) >= double(steps.flr.output.F) && double(steps.s_a.output.d1) >=
+          double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.s_a.output.w1) && double(steps.s_a.output.d2) >= double(steps.flr.output.F) &&
+          double(steps.s_a.output.d2) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.s_a.output.w2), "adj":
+          double(steps.s_a.output.a1) >= double(steps.flr.output.F) && double(steps.s_a.output.a1) >= double(steps.cfg.output.rise_min_pct) / 100.0 *
+          double(steps.s_a.output.w1) && double(steps.s_a.output.a2) >= double(steps.flr.output.F) && double(steps.s_a.output.a2) >=
+          double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.s_a.output.w2) } }}
+      - id: s_b
+        name: Up, drift, down
+        compute: >-
+          ${{ {"up": (!steps.s_pl2.output.ban && steps.s_r.output.adj), "drift": (!steps.s_pl2.output.ban && !(!steps.s_pl2.output.ban &&
+          steps.s_r.output.adj) && double(steps.s_a.output.a1) > 0.0 && double(steps.s_a.output.w1) > double(steps.s_a.output.w2) &&
+          (double(steps.s_a.output.w1) - double(steps.s_a.output.w2)) >= double(steps.cfg.output.persist_pct) / 100.0 * double(steps.s_a.output.a1) &&
+          double(steps.s_a.output.a1) >= double(steps.cfg.output.persist_pct) / 100.0 * (double(steps.s_a.output.w1) - double(steps.s_a.output.w2)) &&
+          double(steps.s_a.output.a2) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) && double(steps.s_a.output.a2) >=
+          double(steps.cfg.output.drift_min_pct) / 100.0 * double(steps.s_a.output.w2) && double(steps.s_a.output.a2) >= double(steps.flr.output.F)),
+          "ban": steps.s_pl2.output.ban, "down": (0.0 - double(steps.s_a.output.d1)) >= double(steps.flr.output.F) && (0.0 -
+          double(steps.s_a.output.d1)) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.s_a.output.w1) } }}
+      - id: s_c
+        name: Row and kind
+        compute: >-
+          ${{ {"key": sv.name, "cur": double(steps.s_a.output.cur), "w1": double(steps.s_a.output.w1), "w2": double(steps.s_a.output.w2), "d1":
+          double(steps.s_a.output.d1), "d2": double(steps.s_a.output.d2), "a1": double(steps.s_a.output.a1), "a2": double(steps.s_a.output.a2),
+          "fee_part": double(steps.s_a.output.fee), "credit_part": double(steps.s_a.output.cred), "planned_part": double(steps.s_a.output.plan),
+          "raw_up": steps.s_r.output.raw, "up": steps.s_b.output.up, "drift": steps.s_b.output.drift, "step": (!steps.s_b.output.ban &&
+          !steps.s_b.output.up && !steps.s_b.output.drift && double(steps.s_a.output.a1) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) &&
+          double(steps.s_a.output.a2) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd)), "down": steps.s_b.output.down, "kind":
+          steps.s_r.output.raw && (steps.s_b.output.ban || (!steps.s_r.output.adj && double(steps.s_a.output.fee) > 0.0 &&
+          double(steps.s_a.output.fee) >= double(steps.s_a.output.cred) && double(steps.s_a.output.fee) >= double(steps.s_a.output.plan))) ? "calendar
+          fee" : (steps.s_r.output.raw && !steps.s_r.output.adj && double(steps.s_a.output.plan) > 0.0 && double(steps.s_a.output.plan) >=
+          double(steps.s_a.output.cred) ? "planned" : (steps.s_r.output.raw && !steps.s_r.output.adj ? "credit change" : (steps.s_b.output.up &&
+          double(steps.s_a.output.w1) == 0.0 && double(steps.s_a.output.w2) == 0.0 ? "new" : (steps.s_b.output.up && (double(steps.s_a.output.w1) -
+          double(steps.s_a.output.w2)) >= double(steps.flr.output.F) && (double(steps.s_a.output.w1) - double(steps.s_a.output.w2)) >=
+          double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.s_a.output.w2) ? "up 2 weeks in a row" : (steps.s_b.output.up ? "up this week"
+          : (steps.s_b.output.drift ? "slow drift" : ((!steps.s_b.output.ban && !steps.s_b.output.up && !steps.s_b.output.drift &&
+          double(steps.s_a.output.a1) * 52.0 >= double(steps.cfg.output.drift_min_annual_usd) && double(steps.s_a.output.a2) * 52.0 >=
+          double(steps.cfg.output.drift_min_annual_usd)) ? "step" : (steps.s_b.output.down ? "down" : "none")))))))), "pct":
+          double(steps.s_a.output.w1) > 0.0 ? double(steps.s_a.output.d1) / double(steps.s_a.output.w1) * 100.0 : -1.0, "new":
+          double(steps.s_a.output.w1) == 0.0, "annual": double(steps.s_a.output.d2) * 52.0 } }}
+  - id: cred_a
+    name: Credit shrink against the net totals
+    compute: >-
+      ${{ {"base": steps.n0.output.split && !steps.tot_c.output.up && (double(steps.n0.output.t0) - double(steps.n0.output.t1)) > 0.0 &&
+      (double(steps.n0.output.t0) - double(steps.n0.output.t1)) >= double(steps.flr.output.F) && (double(steps.n0.output.t0) -
+      double(steps.n0.output.t1)) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(steps.n0.output.t1) && (double(steps.n1.output.c0) -
+      double(steps.n1.output.c1)) >= double(steps.cfg.output.credit_min_share_pct) / 100.0 * (double(steps.n0.output.t0) -
+      double(steps.n0.output.t1)), "net_rise": double(steps.n0.output.t0) - double(steps.n0.output.t1), "shrink": double(steps.n1.output.c0) -
+      double(steps.n1.output.c1), "settled_shrink": double(steps.n1.output.s0) - double(steps.n1.output.s1), "cover_bill": steps.n0.output.split &&
+      double(steps.n1.output.c0) < 0.0 && double(steps.n0.output.t0) <= (double(steps.n2.output.cur) * 0.01 > 1.0 ? double(steps.n2.output.cur) * 0.01
+      : 1.0) } }}
+    output_schema: {type: object}
+  - id: cred
+    name: Credit verdict
+    compute: >-
+      ${{ {"status": steps.cred_a.output.base && steps.n0.output.sok && double(steps.cred_a.output.settled_shrink) >= double(steps.flr.output.F) &&
+      double(steps.cred_a.output.settled_shrink) * 7.0 / double(steps.cfg.output.settled_days) >= double(steps.cfg.output.credit_min_share_pct) /
+      100.0 * double(steps.cred_a.output.shrink) ? "shrank" : (steps.cred_a.output.base && !steps.n0.output.sok ? "unconfirmed" : "none"), "net_rise":
+      double(steps.cred_a.output.net_rise), "shrink": double(steps.cred_a.output.shrink), "settled_shrink":
+      double(steps.cred_a.output.settled_shrink), "cover_bill": steps.cred_a.output.cover_bill } }}
+    output_schema: {type: object}
+  - id: mon_a
+    name: The month on the forecast bounds
+    compute: >-
+      ${{ {"judged": (steps.wout.output.month_window && has(inputs.reads.month) && has(inputs.reads.month.mtd) && has(inputs.reads.month.last) &&
+      has(inputs.reads.month.fc_lower) && has(inputs.reads.month.fc_upper)), "low": (steps.wout.output.month_window && has(inputs.reads.month) &&
+      has(inputs.reads.month.mtd) && has(inputs.reads.month.last) && has(inputs.reads.month.fc_lower) && has(inputs.reads.month.fc_upper)) ?
+      double(inputs.reads.month.mtd) + double(inputs.reads.month.fc_lower) : -1.0, "high": (steps.wout.output.month_window && has(inputs.reads.month)
+      && has(inputs.reads.month.mtd) && has(inputs.reads.month.last) && has(inputs.reads.month.fc_lower) && has(inputs.reads.month.fc_upper)) ?
+      double(inputs.reads.month.mtd) + double(inputs.reads.month.fc_upper) : -1.0, "last": (steps.wout.output.month_window && has(inputs.reads.month)
+      && has(inputs.reads.month.mtd) && has(inputs.reads.month.last) && has(inputs.reads.month.fc_lower) && has(inputs.reads.month.fc_upper)) ?
+      double(inputs.reads.month.last) : -1.0 } }}
+    output_schema: {type: object}
+  - id: mon
+    name: Month counted or not
+    compute: >-
+      ${{ {"judged": steps.mon_a.output.judged, "counted": steps.mon_a.output.judged && (double(steps.mon_a.output.low) -
+      double(steps.mon_a.output.last)) >= double(steps.cfg.output.month_min_usd) && (double(steps.mon_a.output.low) - double(steps.mon_a.output.last))
+      >= double(steps.cfg.output.month_min_pct) / 100.0 * double(steps.mon_a.output.last), "low": double(steps.mon_a.output.low), "high":
+      double(steps.mon_a.output.high), "last": double(steps.mon_a.output.last) } }}
+    output_schema: {type: object}
+  - id: bud_a
+    name: Forecast against the monthly budget
+    compute: >-
+      ${{ {"judged": (!steps.win2.output.past && has(inputs.reads.budget) && double(inputs.reads.budget) > 0.0 && has(inputs.reads.month) &&
+      has(inputs.reads.month.mtd) && has(inputs.reads.month.fc_mean)), "projected": (!steps.win2.output.past && has(inputs.reads.budget) &&
+      double(inputs.reads.budget) > 0.0 && has(inputs.reads.month) && has(inputs.reads.month.mtd) && has(inputs.reads.month.fc_mean)) ?
+      double(inputs.reads.month.mtd) + double(inputs.reads.month.fc_mean) : -1.0, "budget": (!steps.win2.output.past && has(inputs.reads.budget) &&
+      double(inputs.reads.budget) > 0.0 && has(inputs.reads.month) && has(inputs.reads.month.mtd) && has(inputs.reads.month.fc_mean)) ?
+      double(inputs.reads.budget) : -1.0 } }}
+    output_schema: {type: object}
+  - id: bud
+    name: Budget status
+    compute: >-
+      ${{ {"judged": steps.bud_a.output.judged, "projected": double(steps.bud_a.output.projected), "budget": double(steps.bud_a.output.budget),
+      "over_pct": steps.bud_a.output.judged ? (double(steps.bud_a.output.projected) - double(steps.bud_a.output.budget)) /
+      double(steps.bud_a.output.budget) * 100.0 : 0.0, "status": steps.bud_a.output.judged ? ((double(steps.bud_a.output.projected) -
+      double(steps.bud_a.output.budget)) / double(steps.bud_a.output.budget) * 100.0 >= double(steps.cfg.output.budget_min_pct) ? "over" : "on_track")
+      : "not_judged" } }}
+    output_schema: {type: object}
+  - id: ua
+    name: Whether the unit cost can be judged
+    compute: >-
+      ${{ {"j": has(inputs.reads.requests_week) && has(inputs.reads.requests_prev) && double(inputs.reads.requests_week) > 0.0 &&
+      double(inputs.reads.requests_prev) > 0.0 && double(steps.tot_c.output.cur) > 0.0 && double(steps.tot_c.output.w1) > 0.0 } }}
+    output_schema: {type: object}
+  - id: unit
+    name: Cost per 1,000 requests
+    compute: >-
+      ${{ {"status": steps.ua.output.j ? "judged" : "not_read", "per_1k_now": steps.ua.output.j ? double(steps.tot_c.output.cur) /
+      double(inputs.reads.requests_week) * 1000.0 : -1.0, "per_1k_prev": steps.ua.output.j ? double(steps.tot_c.output.w1) /
+      double(inputs.reads.requests_prev) * 1000.0 : -1.0, "change_pct": steps.ua.output.j ? (double(steps.tot_c.output.cur) *
+      double(inputs.reads.requests_prev) - double(steps.tot_c.output.w1) * double(inputs.reads.requests_week)) * 100.0 /
+      (double(steps.tot_c.output.w1) * double(inputs.reads.requests_week)) : 0.0, "requests_now": steps.ua.output.j ?
+      double(inputs.reads.requests_week) : -1.0, "requests_prev": steps.ua.output.j ? double(inputs.reads.requests_prev) : -1.0, "rose":
+      steps.ua.output.j && double(steps.tot_c.output.d1) > 0.0 && double(steps.tot_c.output.cur) * double(inputs.reads.requests_prev) * 100.0 >=
+      (100.0 + double(steps.cfg.output.unit_min_pct)) * double(steps.tot_c.output.w1) * double(inputs.reads.requests_week) } }}
+    output_schema: {type: object}
+  - id: ta
+    name: Whether the tag rows were read
+    compute: >-
+      ${{ {"r": has(inputs.reads.tags) && has(inputs.reads.tags.tagged) && has(inputs.reads.tags.untagged) } }}
+    output_schema: {type: object}
+  - id: tb
+    name: Whether the tag coverage can be judged
+    compute: >-
+      ${{ {"ok": steps.ta.output.r && !steps.cred.output.cover_bill && double(inputs.reads.tags.tagged) >= 0.0 && double(inputs.reads.tags.untagged)
+      >= 0.0 && double(inputs.reads.tags.tagged) + double(inputs.reads.tags.untagged) > 0.0 } }}
+    output_schema: {type: object}
+  - id: tagc
+    name: Tag coverage
+    compute: >-
+      ${{ {"status": !steps.ta.output.r ? "not_read" : (steps.cred.output.cover_bill ? "credits" : (steps.tb.output.ok ? "judged" : "not_read")),
+      "key": steps.ta.output.r && has(inputs.reads.tags.key) ? inputs.reads.tags.key : "", "coverage_pct": steps.tb.output.ok ?
+      double(inputs.reads.tags.tagged) * 100.0 / (double(inputs.reads.tags.tagged) + double(inputs.reads.tags.untagged)) : -1.0, "untagged_usd":
+      steps.tb.output.ok ? double(inputs.reads.tags.untagged) : -1.0, "note": steps.tb.output.ok && double(inputs.reads.tags.tagged) * 100.0 <
+      double(steps.cfg.output.tag_min_pct) * (double(inputs.reads.tags.tagged) + double(inputs.reads.tags.untagged)) } }}
+    output_schema: {type: object}
+  - id: ulist
+    name: Usage types that rose past the floors
+    compute: >-
+      ${{ has(inputs.reads.usage) ? inputs.reads.usage.filter(u, double(u.cur) - double(u.w1) >= double(steps.flr.output.F) && double(u.cur) -
+      double(u.w1) >= double(steps.cfg.output.rise_min_pct) / 100.0 * double(u.w1)).map(u, {"key": u.name, "v": double(u.cur) - double(u.w1) }) : []
+      }}
+    output_schema: {type: array}
+  - id: lists
+    name: Rows per mover kind
+    compute: >-
+      ${{ {"rises": steps.svc.output.filter(r, r.up).map(r, {"key": r.key, "v": double(r.d1) }), "drifts": steps.svc.output.filter(r, r.drift).map(r,
+      {"key": r.key, "v": double(r.d1) }), "steps": steps.svc.output.filter(r, r.step).map(r, {"key": r.key, "v": double(r.d1) }), "drops":
+      steps.svc.output.filter(r, r.down).map(r, {"key": r.key, "v": 0.0 - double(r.d1) }) } }}
+    output_schema: {type: object}
+  - id: movers
+    name: Top movers by dollars
+    compute: >-
+      ${{ {"rises": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(k, k < steps.cfg.output.max_up && steps.lists.output.rises.exists(r,
+      size(steps.lists.output.rises.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)).map(k, steps.lists.output.rises.filter(r,
+      size(steps.lists.output.rises.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)[0].key), "drifts": [0, 1, 2, 3, 4, 5, 6, 7, 8,
+      9].filter(k, k < steps.cfg.output.max_other && steps.lists.output.drifts.exists(r, size(steps.lists.output.drifts.filter(o, o.v > r.v || (o.v ==
+      r.v && o.key < r.key))) == k)).map(k, steps.lists.output.drifts.filter(r, size(steps.lists.output.drifts.filter(o, o.v > r.v || (o.v == r.v &&
+      o.key < r.key))) == k)[0].key), "steps": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(k, k < steps.cfg.output.max_other &&
+      steps.lists.output.steps.exists(r, size(steps.lists.output.steps.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)).map(k,
+      steps.lists.output.steps.filter(r, size(steps.lists.output.steps.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)[0].key), "drops":
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(k, k < steps.cfg.output.max_other && steps.lists.output.drops.exists(r,
+      size(steps.lists.output.drops.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)).map(k, steps.lists.output.drops.filter(r,
+      size(steps.lists.output.drops.filter(o, o.v > r.v || (o.v == r.v && o.key < r.key))) == k)[0].key) } }}
+    output_schema: {type: object}
+  - id: leads
+    name: Top usage leads by dollars
+    compute: >-
+      ${{ [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(k, k < steps.cfg.output.max_up && steps.ulist.output.exists(r, size(steps.ulist.output.filter(o, o.v >
+      r.v || (o.v == r.v && o.key < r.key))) == k)).map(k, steps.ulist.output.filter(r, size(steps.ulist.output.filter(o, o.v > r.v || (o.v == r.v &&
+      o.key < r.key))) == k)[0].key) }}
+    output_schema: {type: array}
+  - id: reasons
+    name: Reasons to post
+    compute: >-
+      ${{ (steps.tot_c.output.up ? ["total up"] : []) + steps.svc.output.filter(r, r.up).map(r, "service up: " + r.key) + (steps.tot_c.output.drift ?
+      ["total drift"] : []) + steps.svc.output.filter(r, r.drift).map(r, "service drift: " + r.key) + (steps.cred.output.status == "shrank" ?
+      ["credits shrank"] : []) + (steps.cred.output.status == "unconfirmed" ? ["credits unconfirmed"] : []) + (steps.mon.output.counted ? ["month
+      counted"] : []) + (steps.bud.output.status == "over" ? ["budget over"] : []) + (steps.unit.output.rose ? ["cost per request up"] : []) }}
+    output_schema: {type: array}
+  - id: done
+    return:
+      phase: judge
+      verdict: '${{ size(steps.reasons.output) > 0 ? "post" : "quiet" }}'
+      reasons: '${{ steps.reasons.output }}'
+      missing: []
+      floor: '${{ double(steps.flr.output.F) }}'
+      fee_week: '${{ steps.win2.output.fee_week }}'
+      split: '${{ steps.n0.output.split }}'
+      total: '${{ steps.tot_c.output }}'
+      services: '${{ steps.svc.output }}'
+      movers: '${{ steps.movers.output }}'
+      credits: '${{ steps.cred.output }}'
+      month: '${{ steps.mon.output }}'
+      budget: '${{ steps.bud.output }}'
+      usage_leads: '${{ steps.leads.output }}'
+      unit_cost: '${{ steps.unit.output }}'
+      tags: '${{ steps.tagc.output }}'
+      windows: '${{ steps.wout.output }}'

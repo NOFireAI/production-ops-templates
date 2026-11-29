@@ -1,0 +1,419 @@
+[
+  {
+    "name": "A keep, one check, no baseline",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "worker oom kills",
+          "limit": 1,
+          "bad_when": "above",
+          "value": 0.5
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "keep",
+      "checks": [
+        {
+          "baseline": "none",
+          "limit": 1,
+          "name": "worker oom kills",
+          "rank": 1.5,
+          "reason": "",
+          "value": 0.5,
+          "verdict": "ok"
+        }
+      ],
+      "text": "Keep | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | worker oom kills 0.5, limit 1",
+      "worst": {
+        "baseline": "none",
+        "limit": 1,
+        "name": "worker oom kills",
+        "rank": 1.5,
+        "reason": "",
+        "value": 0.5,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "name": "B one bad above, worst is the bad one",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "worker oom kills",
+          "limit": 1,
+          "bad_when": "above",
+          "value": 3
+        },
+        {
+          "name": "worker restarts",
+          "value": 3,
+          "limit": 5,
+          "bad_when": "above"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "propose_going_back",
+      "checks": [
+        {
+          "baseline": "none",
+          "limit": 1,
+          "name": "worker oom kills",
+          "rank": 3,
+          "reason": "",
+          "value": 3,
+          "verdict": "bad"
+        },
+        {
+          "baseline": "none",
+          "limit": 5,
+          "name": "worker restarts",
+          "rank": 1.6,
+          "reason": "",
+          "value": 3,
+          "verdict": "ok"
+        }
+      ],
+      "text": "**Propose going back** | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | worker oom kills 3, limit 1",
+      "worst": {
+        "baseline": "none",
+        "limit": 1,
+        "name": "worker oom kills",
+        "rank": 3,
+        "reason": "",
+        "value": 3,
+        "verdict": "bad"
+      }
+    }
+  },
+  {
+    "name": "C traffic fell below limit and baseline",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Roll back shop",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "checkout requests per second",
+          "value": 50,
+          "limit": 100,
+          "bad_when": "below",
+          "baseline": 400
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "propose_going_back",
+      "checks": [
+        {
+          "baseline": "400",
+          "limit": 100,
+          "name": "checkout requests per second",
+          "rank": 3,
+          "reason": "",
+          "value": 50,
+          "verdict": "bad"
+        }
+      ],
+      "text": "**Propose going back** | Roll back shop after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | checkout requests per second 50, limit 100, before 400",
+      "worst": {
+        "baseline": "400",
+        "limit": 100,
+        "name": "checkout requests per second",
+        "rank": 3,
+        "reason": "",
+        "value": 50,
+        "verdict": "bad"
+      }
+    }
+  },
+  {
+    "name": "D no value is unknown",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "worker oom kills",
+          "limit": 1,
+          "bad_when": "above"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "unknown",
+      "checks": [
+        {
+          "baseline": "none",
+          "limit": 1,
+          "name": "worker oom kills",
+          "rank": 2,
+          "reason": "no data",
+          "verdict": "unknown"
+        }
+      ],
+      "text": "**Unknown** | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | worker oom kills no data, limit 1",
+      "worst": {
+        "baseline": "none",
+        "limit": 1,
+        "name": "worker oom kills",
+        "rank": 2,
+        "reason": "no data",
+        "verdict": "unknown"
+      }
+    }
+  },
+  {
+    "name": "E boundaries: at ratio, past ratio, at limit",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "at ratio",
+          "value": 3,
+          "limit": 1,
+          "bad_when": "above",
+          "baseline": 2
+        },
+        {
+          "name": "past ratio",
+          "value": 3,
+          "limit": 1,
+          "bad_when": "above",
+          "baseline": 1.75
+        },
+        {
+          "name": "at limit",
+          "value": 3,
+          "limit": 3,
+          "bad_when": "above"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "propose_going_back",
+      "checks": [
+        {
+          "baseline": "2",
+          "limit": 1,
+          "name": "at ratio",
+          "rank": 1.999,
+          "reason": "",
+          "value": 3,
+          "verdict": "ok"
+        },
+        {
+          "baseline": "1.75",
+          "limit": 1,
+          "name": "past ratio",
+          "rank": 3,
+          "reason": "",
+          "value": 3,
+          "verdict": "bad"
+        },
+        {
+          "baseline": "none",
+          "limit": 3,
+          "name": "at limit",
+          "rank": 1.999,
+          "reason": "",
+          "value": 3,
+          "verdict": "ok"
+        }
+      ],
+      "text": "**Propose going back** | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | past ratio 3, limit 1, before 1.75",
+      "worst": {
+        "baseline": "1.75",
+        "limit": 1,
+        "name": "past ratio",
+        "rank": 3,
+        "reason": "",
+        "value": 3,
+        "verdict": "bad"
+      }
+    }
+  },
+  {
+    "name": "F ratio 2 keeps it, no merge time",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "ratio": 2,
+      "checks": [
+        {
+          "name": "worker p95 latency ms",
+          "value": 3,
+          "limit": 1,
+          "bad_when": "above",
+          "baseline": 1.75
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "keep",
+      "checks": [
+        {
+          "baseline": "1.75",
+          "limit": 1,
+          "name": "worker p95 latency ms",
+          "rank": 1.999,
+          "reason": "",
+          "value": 3,
+          "verdict": "ok"
+        }
+      ],
+      "text": "Keep | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) | worker p95 latency ms 3, limit 1, before 1.75",
+      "worst": {
+        "baseline": "1.75",
+        "limit": 1,
+        "name": "worker p95 latency ms",
+        "rank": 1.999,
+        "reason": "",
+        "value": 3,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "name": "G two ok checks: worst is closest to its limit",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "worker restarts",
+          "value": 0.5,
+          "limit": 5,
+          "bad_when": "above"
+        },
+        {
+          "name": "worker oom kills",
+          "limit": 1,
+          "bad_when": "above",
+          "value": 0.5
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "keep",
+      "checks": [
+        {
+          "baseline": "none",
+          "limit": 5,
+          "name": "worker restarts",
+          "rank": 1.1,
+          "reason": "",
+          "value": 0.5,
+          "verdict": "ok"
+        },
+        {
+          "baseline": "none",
+          "limit": 1,
+          "name": "worker oom kills",
+          "rank": 1.5,
+          "reason": "",
+          "value": 0.5,
+          "verdict": "ok"
+        }
+      ],
+      "text": "Keep | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | worker oom kills 0.5, limit 1",
+      "worst": {
+        "baseline": "none",
+        "limit": 1,
+        "name": "worker oom kills",
+        "rank": 1.5,
+        "reason": "",
+        "value": 0.5,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "name": "H unknown beats ok for worst",
+    "expected_outcome": "succeeded",
+    "inputs": {
+      "title": "Rightsize worker",
+      "pr_number": 12,
+      "pr_url": "https://github.com/acme/gitops/pull/12",
+      "merged_at": "2026-11-20T10:00:00Z",
+      "checks": [
+        {
+          "name": "worker restarts",
+          "value": 4.5,
+          "limit": 5,
+          "bad_when": "above"
+        },
+        {
+          "name": "worker oom kills",
+          "limit": 1,
+          "bad_when": "above"
+        }
+      ]
+    },
+    "overrides": {},
+    "expect": {
+      "outcome": "unknown",
+      "checks": [
+        {
+          "baseline": "none",
+          "limit": 5,
+          "name": "worker restarts",
+          "rank": 1.9,
+          "reason": "",
+          "value": 4.5,
+          "verdict": "ok"
+        },
+        {
+          "baseline": "none",
+          "limit": 1,
+          "name": "worker oom kills",
+          "rank": 2,
+          "reason": "no data",
+          "verdict": "unknown"
+        }
+      ],
+      "text": "**Unknown** | Rightsize worker after [#12](https://github.com/acme/gitops/pull/12) merged 10:00 UTC | worker oom kills no data, limit 1",
+      "worst": {
+        "baseline": "none",
+        "limit": 1,
+        "name": "worker oom kills",
+        "rank": 2,
+        "reason": "no data",
+        "verdict": "unknown"
+      }
+    }
+  }
+]

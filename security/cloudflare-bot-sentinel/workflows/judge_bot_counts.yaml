@@ -1,0 +1,293 @@
+format: 1
+name: judge_bot_counts
+title: Judge bot counts against their own history
+description: >-
+  Compute only, no tool calls: it reads nothing. The agent calls it on every
+  hourly and weekly run. The agent reads every count (this window, the
+  window before, two history windows, up to three reference windows, a deep
+  window and a short tail) and passes them per check line with that line's
+  floor, ratio and share points. The workflow picks the baseline, works out
+  the alert threshold and share threshold, decides whether the window crossed
+  and is still on, and returns them. When a line needs its earlier windows
+  read with those thresholds, phase is "earlier" and the agent calls again
+  with them. Then it returns each line's state, the weekly route findings,
+  one verdict and whether to post. Every number is an input.
+inputs:
+  type: object
+  required: [cadence, end_time, lines]
+  properties:
+    cadence: {type: string, enum: [hourly, weekly]}
+    end_time: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00Z$', description: 'T, the end of the last whole hour, RFC3339 UTC.'}
+    rollout: {type: string, enum: ['yes', 'no', unknown], description: 'Hourly: whether a rollout landed in the last 2 hours. Default no.'}
+    total_prev_ok:
+      type: boolean
+      description: 'Hourly: the total read one hour before T had data. An unknown result posts in the first such hour.'
+    policy:
+      type: object
+      properties:
+        remind_hour: {type: integer, minimum: -1, maximum: 23, description: 'UTC hour of the daily reminder. Default 9 hourly, none (-1) weekly.'}
+        ended_after_windows: {type: integer, minimum: 1, maximum: 24, description: 'Earlier on windows before a line counts as ended. Default 2 hourly, 1 weekly.'}
+        escalate_factor: {type: number, minimum: 1.2, maximum: 100, description: 'Ladder step for growing. Default 2 (x2 to x64).'}
+        tail_minutes: {type: integer, minimum: 1, maximum: 60, description: 'Length of the tail read, minutes. Default 5.'}
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 6
+      items:
+        type: object
+        required: [name, min, ratio, share_points]
+        properties:
+          name: {type: string, pattern: '^[a-z][a-z0-9_]{0,31}$'}
+          min: {type: number, minimum: 0, maximum: 100000000}
+          ratio: {type: number, minimum: 1, maximum: 100}
+          share_points: {type: number, minimum: 0, maximum: 100}
+          n: {type: number, minimum: 0, description: 'Count in this window. No data is 0; leave out when the read failed.'}
+          p: {type: number, minimum: 0, description: 'Count in the window before.'}
+          h1: {type: number, minimum: 0, description: 'Count in the first history window.'}
+          h2: {type: number, minimum: 0, description: 'Count in the second history window.'}
+          tn: {type: number, minimum: 0, description: 'All requests in this window. Leave out when no data or failed.'}
+          th1: {type: number, minimum: 0}
+          th2: {type: number, minimum: 0}
+          refs:
+            type: array
+            maxItems: 3
+            description: 'The reference windows that returned data: count c and all requests t. Leave out when not read.'
+            items:
+              type: object
+              required: [c, t]
+              properties:
+                c: {type: number, minimum: 0}
+                t: {type: number, minimum: 0}
+          deep: {type: number, minimum: 0, description: 'Count in the deep window. Leave out when no data: absorbed is then not judged.'}
+          tail: {type: number, minimum: 0, description: 'Hourly: count in the last tail_minutes, not scaled.'}
+          earlier:
+            type: object
+            description: 'Results of the earlier-window reads, with this run''s thresholds. No data is 0.'
+            properties:
+              any: {type: number, minimum: 0, description: 'Largest earlier window over both thresholds.'}
+              'on': {type: number, minimum: 0, description: 'Smallest earlier window over both thresholds and still on.'}
+              anchor: {type: number, minimum: 0, description: 'Smallest earlier on window, the anchor of the ladder.'}
+              ended: {type: number, minimum: 0, description: 'How many earlier windows were on.'}
+    routes:
+      type: object
+      description: 'Weekly route growth reads.'
+      properties:
+        failed: {type: boolean}
+        labels_now: {type: integer, minimum: 0}
+        labels_before: {type: integer, minimum: 0}
+        grown:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [route, growth]
+            properties:
+              route: {type: string, pattern: '^[ -~]{1,200}$'}
+              growth: {type: number, minimum: 0, description: 'This week over its own last week.'}
+              growth_then: {type: number, minimum: 0, description: 'The same a week earlier, when the route was in that result.'}
+outputs:
+  type: object
+  properties:
+    phase: {type: string}
+    verdict: {type: string}
+    post: {type: boolean}
+    reminder: {type: boolean}
+    hour: {type: integer}
+    lines: {type: array}
+    need_earlier: {type: array}
+    new_routes: {type: array}
+    route_label_lost: {type: boolean}
+    route_checked: {type: boolean}
+steps:
+  - id: cfg
+    name: Cadence settings
+    compute: >-
+      ${{ {
+      "weekly": inputs.cadence == "weekly",
+      "hour": timestamp(inputs.end_time).getHours(),
+      "remind": has(inputs.policy) && has(inputs.policy.remind_hour) ? int(inputs.policy.remind_hour) : (inputs.cadence == "weekly" ? -1 : 9),
+      "ended_after": double(has(inputs.policy) && has(inputs.policy.ended_after_windows) ? int(inputs.policy.ended_after_windows) : (inputs.cadence == "weekly" ? 1 : 2)),
+      "esc": has(inputs.policy) && has(inputs.policy.escalate_factor) ? double(inputs.policy.escalate_factor) : 2.0,
+      "mult": double(inputs.cadence == "weekly" ? 10080 : 60) / double(has(inputs.policy) && has(inputs.policy.tail_minutes) ? int(inputs.policy.tail_minutes) : 5)
+      } }}
+
+  - id: slot
+    name: Reminder and absorbed slot, and the ladder
+    compute: >-
+      ${{ {
+      "reminder": !steps.cfg.output.weekly && int(steps.cfg.output.hour) == int(steps.cfg.output.remind),
+      "slot": steps.cfg.output.weekly || int(steps.cfg.output.hour) == int(steps.cfg.output.remind),
+      "ladder": [double(steps.cfg.output.esc), double(steps.cfg.output.esc) * double(steps.cfg.output.esc), double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc), double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc), double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc), double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc) * double(steps.cfg.output.esc)]
+      } }}
+
+  - id: each
+    name: Judge each line
+    for_each:
+      items: '${{ inputs.lines }}'
+      as: ln
+      max_items: 6
+      item_schema:
+        type: object
+        required: [name, min, ratio, share_points]
+        properties:
+          name: {type: string}
+          min: {type: number}
+          ratio: {type: number}
+          share_points: {type: number}
+          n: {type: number}
+          p: {type: number}
+          h1: {type: number}
+          h2: {type: number}
+          tn: {type: number}
+          th1: {type: number}
+          th2: {type: number}
+          refs:
+            type: array
+            items:
+              type: object
+              properties:
+                c: {type: number}
+                t: {type: number}
+          deep: {type: number}
+          tail: {type: number}
+          earlier:
+            type: object
+            properties:
+              any: {type: number}
+              'on': {type: number}
+              anchor: {type: number}
+              ended: {type: number}
+    steps:
+      - id: num
+        name: The counts, -1 when a read is missing
+        compute: >-
+          ${{ {
+          "min": double(ln.min), "ratio": double(ln.ratio), "pts": double(ln.share_points),
+          "n": has(ln.n) ? double(ln.n) : -1.0, "p": has(ln.p) ? double(ln.p) : -1.0,
+          "h1": has(ln.h1) ? double(ln.h1) : -1.0, "h2": has(ln.h2) ? double(ln.h2) : -1.0,
+          "tn": has(ln.tn) ? double(ln.tn) : -1.0, "th1": has(ln.th1) ? double(ln.th1) : -1.0, "th2": has(ln.th2) ? double(ln.th2) : -1.0,
+          "deep": has(ln.deep) ? double(ln.deep) : -1.0,
+          "tail": has(ln.tail) ? double(ln.tail) : -1.0,
+          "rc": has(ln.refs) ? ln.refs.map(r, double(r.c)) : [],
+          "rs": has(ln.refs) ? ln.refs.filter(r, double(r.t) > 0.0).map(r, double(r.c) / double(r.t) * 100.0) : []
+          } }}
+      - id: sh
+        name: Shares and the reference
+        compute: >-
+          ${{ {
+          "sn": double(steps.num.output.tn) > 0.0 && double(steps.num.output.n) >= 0.0 ? double(steps.num.output.n) / double(steps.num.output.tn) * 100.0 : 0.0,
+          "s1": double(steps.num.output.th1) > 0.0 && double(steps.num.output.h1) >= 0.0 ? double(steps.num.output.h1) / double(steps.num.output.th1) * 100.0 : 0.0,
+          "s2": double(steps.num.output.th2) > 0.0 && double(steps.num.output.h2) >= 0.0 ? double(steps.num.output.h2) / double(steps.num.output.th2) * 100.0 : 0.0,
+          "ref": size(steps.num.output.rc) > 0 ? steps.num.output.rc.filter(x, steps.num.output.rc.all(v, double(x) <= double(v)))[0] : -1.0,
+          "rsh": size(steps.num.output.rs) > 0 ? steps.num.output.rs.filter(x, steps.num.output.rs.all(v, double(x) <= double(v)))[0] : -1.0
+          } }}
+      - id: base
+        name: Baseline, first match
+        compute: >-
+          ${{ {
+          "all_high": double(steps.sh.output.ref) >= 0.0 && double(steps.num.output.h1) >= double(steps.num.output.min) && double(steps.num.output.h2) >= double(steps.num.output.min) && double(steps.num.output.h1) > double(steps.num.output.ratio) * double(steps.sh.output.ref) && double(steps.num.output.h2) > double(steps.num.output.ratio) * double(steps.sh.output.ref),
+          "drop1": double(steps.num.output.h1) >= double(steps.num.output.min) && double(steps.num.output.h1) > double(steps.num.output.ratio) * double(steps.num.output.h2),
+          "drop2": double(steps.num.output.h2) >= double(steps.num.output.min) && double(steps.num.output.h2) > double(steps.num.output.ratio) * double(steps.num.output.h1)
+          } }}
+      - id: bv
+        name: Baseline value, its share and its source
+        compute: >-
+          ${{ {
+          "from": steps.base.output.all_high ? "reference" : steps.base.output.drop1 ? "history 2" : steps.base.output.drop2 ? "history 1" : "history",
+          "b": steps.base.output.all_high ? double(steps.sh.output.ref) : steps.base.output.drop1 ? double(steps.num.output.h2) : steps.base.output.drop2 ? double(steps.num.output.h1) : (double(steps.num.output.h1) > double(steps.num.output.h2) ? double(steps.num.output.h1) : double(steps.num.output.h2)),
+          "bs": steps.base.output.all_high ? double(steps.sh.output.rsh) : steps.base.output.drop1 ? double(steps.sh.output.s2) : steps.base.output.drop2 ? double(steps.sh.output.s1) : (double(steps.sh.output.s1) > double(steps.sh.output.s2) ? double(steps.sh.output.s1) : double(steps.sh.output.s2))
+          } }}
+      - id: bar
+        name: Thresholds, crossed, still on
+        compute: >-
+          ${{ {
+          "bar": double(steps.num.output.ratio) * double(steps.bv.output.b) > double(steps.num.output.min) ? double(steps.num.output.ratio) * double(steps.bv.output.b) : double(steps.num.output.min),
+          "sbar": double(steps.bv.output.bs) + double(steps.num.output.pts),
+          "cross": double(steps.num.output.n) >= double(steps.num.output.min) && double(steps.num.output.n) > 0.0 && double(steps.num.output.n) >= double(steps.num.output.ratio) * double(steps.bv.output.b) && double(steps.sh.output.sn) >= double(steps.bv.output.bs) + double(steps.num.output.pts),
+          "tail_rate": double(steps.num.output.tail) >= 0.0 ? double(steps.num.output.tail) * double(steps.cfg.output.mult) : -1.0,
+          "quiet_early": double(steps.num.output.n) >= 0.0 && double(steps.num.output.p) >= 0.0 && double(steps.num.output.n) < double(steps.num.output.min) && double(steps.num.output.p) < double(steps.num.output.min)
+          } }}
+      - id: onm
+        name: Still on, and what is missing for the base reads
+        compute: >-
+          ${{ {
+          "on": steps.cfg.output.weekly ? steps.bar.output.cross : double(steps.bar.output.tail_rate) > 0.0 && double(steps.bar.output.tail_rate) >= double(steps.bar.output.bar),
+          "miss": steps.bar.output.quiet_early ? "" : (double(steps.num.output.n) < 0.0 || double(steps.num.output.tn) < 0.0 ? "this window; " : "") + (double(steps.num.output.p) < 0.0 ? "the window before; " : "") + (double(steps.num.output.h1) < 0.0 || double(steps.num.output.h2) < 0.0 || double(steps.num.output.th1) < 0.0 || double(steps.num.output.th2) < 0.0 ? "history windows; " : "") + (!steps.cfg.output.weekly && steps.bar.output.cross && double(steps.num.output.tail) < 0.0 ? "tail; " : "") + (steps.base.output.all_high && double(steps.sh.output.rsh) < 0.0 ? "reference share; " : "")
+          } }}
+      - id: ear
+        name: The earlier windows
+        compute: >-
+          ${{ {
+          "given": has(ln.earlier),
+          "complete": has(ln.earlier) && has(ln.earlier.any) && has(ln.earlier.on) && has(ln.earlier.anchor) && has(ln.earlier.ended),
+          "any": has(ln.earlier) && has(ln.earlier.any) ? double(ln.earlier.any) : 0.0,
+          "on": has(ln.earlier) && has(ln.earlier.on) ? double(ln.earlier.on) : 0.0,
+          "anchor": has(ln.earlier) && has(ln.earlier.anchor) ? double(ln.earlier.anchor) : 0.0,
+          "ended": has(ln.earlier) && has(ln.earlier.ended) ? double(ln.earlier.ended) : 0.0
+          } }}
+      - id: flags
+        name: Growing, ended, absorbed
+        compute: >-
+          ${{ {
+          "grew": double(steps.ear.output.anchor) > 0.0 && steps.slot.output.ladder.exists(k, double(steps.num.output.n) >= double(steps.ear.output.anchor) * double(k) && double(steps.num.output.p) < double(steps.ear.output.anchor) * double(k)),
+          "ended": double(steps.ear.output.ended) >= double(steps.cfg.output.ended_after) && double(steps.num.output.n) < double(steps.bar.output.bar),
+          "absorbed": steps.slot.output.slot && double(steps.num.output.deep) >= 0.0 && double(steps.num.output.n) >= double(steps.num.output.min) && double(steps.sh.output.ref) >= double(steps.num.output.min) && double(steps.num.output.n) > double(steps.num.output.ratio) * double(steps.num.output.deep) && double(steps.sh.output.ref) > double(steps.num.output.ratio) * double(steps.num.output.deep),
+          "miss": steps.onm.output.miss + (steps.ear.output.given && !steps.ear.output.complete && !steps.bar.output.quiet_early ? "earlier windows; " : ""),
+          "pending": !steps.bar.output.quiet_early && steps.onm.output.miss == "" && !steps.ear.output.given
+          } }}
+      - id: row
+        name: State of this line, first rule that matches
+        compute: >-
+          ${{ {
+          "name": ln.name,
+          "state": steps.bar.output.quiet_early ? "quiet" : steps.flags.output.miss != "" ? "unknown" : steps.flags.output.pending ? "pending" : steps.bar.output.cross && steps.onm.output.on && !(double(steps.ear.output.on) > 0.0) ? (double(steps.ear.output.any) > 0.0 ? "back" : "new") : steps.bar.output.cross && steps.onm.output.on && steps.flags.output.grew ? "grew" : steps.bar.output.cross && !steps.onm.output.on && !(double(steps.ear.output.any) > 0.0) ? "burst" : steps.bar.output.cross ? "seen" : steps.flags.output.ended ? "ended" : steps.flags.output.absorbed ? "absorbed" : "quiet",
+          "missing": steps.flags.output.miss,
+          "now": double(steps.num.output.n), "before": double(steps.num.output.p),
+          "baseline": double(steps.bv.output.b), "baseline_from": steps.bv.output.from,
+          "threshold": double(steps.bar.output.bar), "share": double(steps.sh.output.sn), "baseline_share": double(steps.bv.output.bs), "share_threshold": double(steps.bar.output.sbar),
+          "crossed": steps.bar.output.cross, "still_on": steps.onm.output.on, "tail_rate": double(steps.bar.output.tail_rate), "tail_mult": double(steps.cfg.output.mult),
+          "reference": double(steps.sh.output.ref), "deep": double(steps.num.output.deep), "anchor": double(steps.ear.output.anchor)
+          } }}
+
+  - id: rt
+    name: Weekly route growth
+    compute: >-
+      ${{ {
+      "given": has(inputs.routes),
+      "failed": has(inputs.routes) && has(inputs.routes.failed) && inputs.routes.failed,
+      "lost": has(inputs.routes) && has(inputs.routes.labels_now) && has(inputs.routes.labels_before) && int(inputs.routes.labels_now) < 1 && int(inputs.routes.labels_before) >= 1,
+      "checked": has(inputs.routes) && has(inputs.routes.labels_now) && int(inputs.routes.labels_now) >= 1,
+      "new": has(inputs.routes) && has(inputs.routes.grown) ? inputs.routes.grown.filter(g, !has(g.growth_then) || double(g.growth) >= 2.0 * double(g.growth_then)).map(g, g.route) : []
+      } }}
+
+  - id: agg
+    name: What the lines add up to
+    compute: >-
+      ${{ {
+      "pending": steps.each.output.exists(r, r.state == "pending"),
+      "unknown": steps.each.output.exists(r, r.state == "unknown") || steps.rt.output.failed || (steps.cfg.output.weekly && !steps.rt.output.given),
+      "deploy": has(inputs.rollout) && inputs.rollout == "yes" && steps.each.output.exists(r, r.state == "new"),
+      "suspect": steps.each.output.exists(r, r.state == "new" || r.state == "back" || r.state == "grew") || (steps.cfg.output.weekly && size(steps.rt.output.new) > 0),
+      "burst": steps.each.output.exists(r, r.state == "burst"),
+      "seen": steps.each.output.exists(r, r.state == "seen"),
+      "ended": steps.each.output.exists(r, r.state == "ended"),
+      "absorbed": steps.each.output.exists(r, r.state == "absorbed")
+      } }}
+
+  - id: vd
+    name: Verdict, first match
+    compute: '${{ steps.agg.output.pending ? "pending" : steps.agg.output.unknown ? "unknown" : steps.agg.output.deploy ? "deploy" : steps.agg.output.suspect ? "suspect" : steps.agg.output.burst ? (has(inputs.rollout) && inputs.rollout == "yes" ? "deploy" : "burst") : (steps.cfg.output.weekly && steps.rt.output.lost) ? "unknown" : steps.agg.output.seen ? "seen" : steps.agg.output.ended ? "ended" : steps.agg.output.absorbed ? "absorbed" : "quiet" }}'
+    output_schema: {type: string}
+
+  - id: done
+    return:
+      phase: '${{ steps.agg.output.pending ? "earlier" : "verdict" }}'
+      verdict: '${{ steps.vd.output }}'
+      post: '${{ steps.vd.output == "suspect" || steps.vd.output == "burst" || steps.vd.output == "deploy" || steps.vd.output == "ended" || steps.vd.output == "absorbed" || (steps.vd.output == "seen" && steps.slot.output.reminder) || (steps.vd.output == "unknown" && (steps.cfg.output.weekly || steps.slot.output.reminder || (has(inputs.total_prev_ok) && inputs.total_prev_ok))) }}'
+      reminder: '${{ steps.slot.output.reminder }}'
+      hour: '${{ steps.cfg.output.hour }}'
+      lines: '${{ steps.each.output }}'
+      need_earlier: '${{ steps.each.output.filter(r, r.state == "pending").map(r, {"name": r.name, "threshold": r.threshold, "share_threshold": r.share_threshold, "tail_mult": r.tail_mult}) }}'
+      new_routes: '${{ steps.rt.output.new }}'
+      route_label_lost: '${{ steps.rt.output.lost }}'
+      route_checked: '${{ steps.rt.output.checked }}'
