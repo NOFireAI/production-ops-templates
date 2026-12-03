@@ -18,7 +18,10 @@ A quiet week posts nothing. A week the agent could not read posts one **Unknown*
 - Judges the last complete Sunday to Saturday week against the 2 weeks before, for the total and each service.
 - Takes out credits, refunds and discounts, recurring fees on their calendar days, and the planned spend you list.
 - Uses the AWS Cost Anomaly Detection default floors ($100 and 40%) and a slow-drift test for steady growth.
-- On one week a month, checks the month to date plus the forecast's 80% interval against last month.
+- On one week a month, checks the month to date plus the forecast's 80% interval against last month. With a monthly budget in your values, it checks the forecast against the budget every week.
+- Reports cost per 1,000 requests against last week, and posts when it rose 20% or more while the total rose.
+- Notes the share of spend without your cost allocation tag. A note only, never a post.
+- When credits pay almost the whole bill, it judges usage before credits and says so.
 - Says whether a rise is more use or a different rate, then looks for the likely cause: an AWS anomaly, new infrastructure in your repositories or CloudTrail, a merged rightsizing change, cluster changes, traffic.
 - Names an owner by team, never a person. It never changes resources or buys commitments.
 
@@ -29,7 +32,8 @@ A quiet week posts nothing. A week the agent could not read posts one **Unknown*
 | An AWS connection with Cost Explorer and CloudTrail | `cost_explorer_*`, `cloudtrail_lookup_events`. It reads the whole account the connection sees. |
 | A code repository connection (GitHub or GitLab), optional | Finds new or resized infrastructure. |
 | Kubernetes in the NOFire AI catalogue, optional | Node group and workload changes. |
-| Prometheus metrics through Grafana, optional | Cost per million requests, as context only. |
+| Prometheus metrics through Grafana, optional | The weekly request count, for cost per 1,000 requests. |
+| A cost allocation tag activated in AWS Billing, optional | Tag coverage. |
 | A schedule trigger | The weekly run. |
 
 ## Files
@@ -51,7 +55,11 @@ A quiet week posts nothing. A week the agent could not read posts one **Unknown*
 |---|---|---|
 | `judge_cost_week` | Twice per weekly run: once for the dates, once with the reads | The agent's Cost Explorer reads and your values |
 
-The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflow.
+The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The agent never works out a date, a sum or a verdict itself. When the workflow is not offered to a run, the agent reads nothing and posts one line:
+
+```
+**Unknown** | FinOps weekly: the judge_cost_week workflow was not offered to this run, so nothing was read or judged. Next: NOFire AI support, with this run's time.
+```
 
 ## Install
 
@@ -72,7 +80,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 ### By hand
 
-1. **Fill in your values.** Copy `skills/finops-weekly-values/SKILL.md` and replace every example value: the channel, the AWS connection, the repositories to search, the catalogue cluster, the traffic query and the owners by service. Write none for a source you do not have. `nofire_list_tools` shows which connections offer the Cost Explorer tools.
+1. **Fill in your values.** Copy `skills/finops-weekly-values/SKILL.md` and replace every example value: the channel, the AWS connection, the monthly budget, the request count query, the tag key, the repositories to search, the catalogue cluster and the owners by service. Write none for a source you do not have. `nofire_list_tools` shows which connections offer the Cost Explorer tools.
 2. **Create the workflow.** Create `judge_cost_week` from its `.yaml` file, then add its cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create it before the agent: a spec can only name a workflow that exists.
 3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `finops-weekly-checks` and `finops-weekly-values`.
 4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
@@ -82,7 +90,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 ## Change it
 
-- **Thresholds:** set them under "Changes to the method" in `finops-weekly-values`, in the form the settings use (for example `rise | min_usd 250`). Defaults and their sources live in `finops-weekly-checks`.
+- **Thresholds:** set them under "Changes to the method" in `finops-weekly-values`, as policy names and values (for example `rise_min_usd 250`). Defaults and their sources live in `finops-weekly-checks`.
 - **Planned spend:** add a planned line in `finops-weekly-values` before a known rise; remove it after its dates.
 - **Owners:** edit the owners list in `finops-weekly-values`.
 
@@ -90,7 +98,7 @@ After any change, publish the agent again.
 
 ## Upgrade
 
-Replace `finops-weekly-checks`, the shared skills and `agent.md` with the new release. Keep your `finops-weekly-values` and your `team:` line. Run the agent tests again, then publish.
+Replace `judge_cost_week` (save it as a new revision and run its cases), `finops-weekly-checks`, the shared skills and `agent.md` with the new release. Keep your `finops-weekly-values` and your `team:` line. Run the agent tests again, then publish.
 
 ## Limits
 
@@ -98,3 +106,6 @@ Replace `finops-weekly-checks`, the shared skills and `agent.md` with the new re
 - The tool's default Cost Explorer metric only. No amortized or net views, and no Savings Plans or RI coverage.
 - AWS only. No Azure or GCP.
 - No memory between runs: a planned rise must be written into the values, or it posts again.
+- Scheduled runs may not get workflows today. The agent then posts the one-line Unknown above instead of a verdict. A run started from a Slack message gets them.
+- Credits that pay the whole bill make Cost Explorer read about $0 per service and per tag. The agent then judges the total before credits only, and tag coverage shows nothing.
+- Cost per request covers the whole account, so other spend (staging, tooling) moves it too. It is a lead, never proof.
