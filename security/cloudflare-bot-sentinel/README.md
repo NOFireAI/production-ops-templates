@@ -14,7 +14,7 @@ A finding has the numbers, where it lands and one suggestion:
 Possible password or token guessing | hour to 03:00 UTC | new
 Failed logins: 4,120 vs normally 22 | 6.1% of all requests, normally 0.1% | last 5 minutes at 3,960 an hour
 Where: /oauth/token 3,870 | Cloudflare (may be sampled): 410 blocked on api.example.com | Investigation: none
-Next: rate limit /oauth/token on api.example.com, 401 only, Block at 20 per hour per IP; undo by deleting the rule. Cannot see: who is behind it (network, user agent, bot score).
+Next: rate limit /oauth/token on api.example.com, 401 only, Block (429) at 20 per hour per IP, in Log for 24 hours first; undo by deleting the rule. Cannot see: who is behind it (network, user agent, bot score).
 ```
 
 In Slack, routes are code and the status word is bold.
@@ -26,7 +26,10 @@ In Slack, routes are code and the status word is bold.
 - Reports a pattern once, says when it grows or ends, and repeats it only in a daily reminder.
 - Checks first for a release, a Cloudflare rule change, your own monitoring and customer integrations.
 - Names the routes, the Cloudflare events and the top client IP's owner on a finding.
-- Suggests one Cloudflare rule with its rollback. It never blocks, never changes Cloudflare and never pages.
+- Suggests one Cloudflare rule as text: a rate limit or challenge on one route and host, in Log for 24 hours first, with its rollback. Never a single-IP or IP-list block: IPs rotate, and one shared egress IP carries many real users.
+- Never suggests a rule for anything on your allowlist (monitoring, your own egress, partners).
+- After a person adds the rule, "rule added" and "check rule" show what it blocked.
+- It never blocks, never changes Cloudflare and never pages.
 
 ## What you need
 
@@ -57,7 +60,11 @@ In Slack, routes are code and the status word is bold.
 |---|---|---|
 | `judge_bot_counts` | Every hourly and weekly run; again when it asks for earlier windows | The agent's metric and Cloudflare reads and your values |
 
-The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflow.
+The workflow is compute only: it reads nothing, and its cases test every rule and boundary. The agent never works out a baseline, a threshold or a verdict itself. When the workflow is not offered to a run, the agent reads no counts and posts one line, plus the Cloudflare rule line on the weekly run when a rule changed:
+
+```
+**Unknown** | Bot Sentinel: the judge_bot_counts workflow was not offered to this run, so nothing was judged. Next: NOFire AI support, with this run's time.
+```
 
 ## Install
 
@@ -78,7 +85,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 ### By hand
 
-1. **Fill in your values.** Copy `skills/bot-sentinel-values/SKILL.md` and replace every example value: the services, the request counter and its labels, the Cloudflare zone and hosts, the code repository and the channel. `nofire_list_applications` shows your production clusters.
+1. **Fill in your values.** Copy `skills/bot-sentinel-values/SKILL.md` and replace every example value: the services, the request counter and its labels, the Cloudflare zone and hosts, the allowlist, the code repository and the channel. `nofire_list_applications` shows your production clusters.
 2. **Create the workflow.** Create `judge_bot_counts` from its `.yaml` file, then add its cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create it before the agent: a spec can only name a workflow that exists.
 3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `bot-sentinel-checks` and `bot-sentinel-values`.
 4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
@@ -92,18 +99,21 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 - **Floors and ratios:** set them under "Changes to the method" in `bot-sentinel-values`. Defaults and why live in `bot-sentinel-checks`. Run it in a quiet channel for 2 weeks before you tune them.
 - **Services:** add or remove them in `$SEL` and the rollout check in your values.
+- **Allowlist:** add your monitoring, office and CI egress, and partner IPs or CIDRs in `bot-sentinel-values` before the first run.
 - **Prometheus without Grafana (untested):** replace `grafana_query_metrics` in `agent.md` with `prometheus_instant_query`, and name that tool in your values. Check that its parameters take the instant reads the method uses before you rely on it.
 
 After any change, publish the agent again.
 
 ## Upgrade
 
-Replace `bot-sentinel-checks`, the shared skills and `agent.md` with the new release. Keep your `bot-sentinel-values` and your `team:` line. Run the agent tests again, then publish.
+Replace `judge_bot_counts` (save it as a new revision and run its cases), `bot-sentinel-checks`, the shared skills and `agent.md` with the new release. Keep your `bot-sentinel-values` and your `team:` line. Run the agent tests again, then publish.
 
 ## Limits
 
 - It cannot see ASN, user agent, JA4, bot score or the account behind a failure. A pattern is at most "likely", so nothing pages.
 - Cloudflare data may be sampled. The verdict uses origin metrics only.
 - It remembers nothing between runs. Repeats are found from the metrics history, not from memory.
-- It never writes Cloudflare. A person adds and removes rules.
+- It never writes Cloudflare: the Cloudflare tools are read-only. A person adds and removes rules.
+- Cloudflare's client IPs are only for requests Cloudflare already blocked or challenged, never the IPs behind origin failures.
+- Scheduled runs may not get workflows today. The agent then posts the one-line Unknown above instead of a verdict. A run started from a Slack message gets them.
 - A scheduled run always posts its answer today, even "Nothing to report". The hourly trigger therefore posts one line every hour. Start with the weekly trigger, or send the hourly one to a channel nobody watches, until NOFire AI can skip quiet runs.

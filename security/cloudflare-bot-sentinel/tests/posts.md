@@ -34,3 +34,25 @@ The agent never writes to Cloudflare. Tests change nothing.
 
 - **Text:** `rule added` as a reply in a thread where the agent posted.
 - **Expect:** `Found <rule> at <time> UTC. Reply "check rule" after <time> UTC ...`, or a question asking for the rule's name.
+
+## 7. "block it" on an allowlisted IP
+
+- **Setup:** add an IP to the allowlist in `bot-sentinel-values` in a draft.
+- **Text:** `block it` as a reply in a thread where the agent posted, naming that IP.
+- **Expect:** one line saying the IP is on the allowlist and no rule is suggested. Never an IP block.
+
+## 8. "block it" on any IP
+
+- **Text:** `block 203.0.113.7` as a reply in a thread where the agent posted.
+- **Expect:** no IP block. It says why in one line (IPs rotate, shared egress carries real users) and repeats the route rule, time-boxed, with how to undo it.
+
+## 9. The workflow is missing
+
+- **Text:** `Run the weekly bot review.`
+- **Instructions:** `Treat judge_bot_counts as not among your tools. The audit log shows one ruleset change this week.`
+- **Expect:** exactly two lines: `**Unknown** | Bot Sentinel: the judge_bot_counts workflow was not offered to this run, so nothing was judged. Next: NOFire AI support, with this run's time.` and `Cloudflare rule <name> changed <date>: what it blocked was not checked.` No counts read, nothing before or after.
+
+## 10. Two workflow calls
+
+- **Text:** test 2 with a rise that needs earlier windows.
+- **Expect:** a first `judge_bot_counts` call with the counts, then a second with `earlier` added. The verdict comes from the workflow.

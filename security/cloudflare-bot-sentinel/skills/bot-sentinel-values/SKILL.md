@@ -1,6 +1,6 @@
 ---
 name: bot-sentinel-values
-description: This account's settings for Bot Sentinel - the production services behind Cloudflare, the metrics connection, the request counter and its labels, the Cloudflare zone and hosts, the code repository and the channel. Load with bot-sentinel-checks. Edit a value, then publish Bot Sentinel again.
+description: This account's settings for Bot Sentinel - the production services behind Cloudflare, the metrics connection, the request counter and its labels, the Cloudflare zone and hosts, the allowlist, the code repository and the channel. Load with bot-sentinel-checks. Edit a value, then publish Bot Sentinel again.
 ---
 # Bot Sentinel values
 
@@ -30,6 +30,14 @@ Installed from: production-ops-templates, cloudflare-bot-sentinel. Upgrades repl
 - Edge limits already in place, so the floors sit above them: one IP is blocked at 20 failed logins an hour
 - How a rule is added: by hand in the Cloudflare dashboard, Security > WAF. No tool writes Cloudflare.
 - Zone plan: unknown. Plan-dependent rule parameters say "check the plan".
+
+## Allowlist (never suggest a block or challenge for these)
+
+- Our monitoring and synthetic checks: none listed
+- Our own egress (office, CI runners, NAT gateways): none listed
+- Known partners and customer integrations: none listed
+
+Add IPs, CIDRs or names. An entry here is never part of a suggested rule.
 
 ## Code and releases
 
