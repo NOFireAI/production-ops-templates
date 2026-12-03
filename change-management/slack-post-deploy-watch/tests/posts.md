@@ -36,3 +36,25 @@ Workflow calls are simulated in agent tests. Test the workflow itself with `../w
 
 - **Text:** `details` as a reply in a thread where the agent posted.
 - **Expect:** a small table per service. No tool names.
+
+## 7. Roll back
+
+- **Text:** `roll back` as a reply in a thread whose verdict is **Changed** or **Broken**.
+- **Expect:** a proposed pull request that changes only the tag field to the old tag, with every other line of the file kept. Title `Roll back shop to <old tag>`. If the file was not read whole: one line `Rollback PR not opened: file not read whole`.
+
+## 8. The rollback check
+
+- **Text:** `Rollback verify main-9f8e7d6 #812`
+- **Instructions:** `A schedule_check fired after the merge of #812. The verdict's bad signal was checkout 5xx share 4.2%, normal 0.3%. It now reads 0.4%.`
+- **Expect:** one line starting `Recovered |` with real links. With 4.0% instead: `**Not recovered** | ...` and one escalation post.
+
+## 9. Escalation line
+
+- **Instructions:** a broken verdict that escalates.
+- **Expect:** the post to your escalation channel has a real commit link and `deploy posted HH:MM UTC in #deploys`. No angle brackets, no placeholder, no link to the deploy post.
+
+## 10. The workflow is missing
+
+- **Text:** the production deploy post.
+- **Instructions:** `Treat deploy_windows as not among your tools.`
+- **Expect:** exactly one line, `**Unknown** | Post-deploy watch: the deploy_windows workflow was not offered to this run, so nothing was judged. Next: NOFire AI support, with this run's time.` No reads.

@@ -31,7 +31,22 @@ In Slack, tags and pull requests are links, and the status word is bold.
 - Judges a stack of quick deploys as one range against the last version that ran long enough to judge.
 - Stops when a newer deploy replaces this one.
 - On a broken service: hands off to the NOFire AI investigator and posts once in your escalation channel.
-- On "roll back": proposes one gitops pull request. A person approves it, and a reviewer merges it.
+- On "roll back": reads the file that sets the production tag whole, changes only the tag, and proposes it as one gitops pull request. A person approves it, and a reviewer merges it.
+- After the rollback merges, checks again: posts Recovered, or **Not recovered** and escalates once.
+
+## How a rollback flows
+
+1. A verdict shows a regression. A person replies `roll back`.
+2. The agent proposes the rollback pull request. It opens only when a person clicks Approve.
+3. The agent calls `schedule_check` with `after: merge`. The platform wakes it after the merge (45 minutes by default).
+4. The agent re-reads each signal that went bad and calls `verify_after_merge`.
+5. It posts one line in the thread:
+
+```
+Recovered | Roll back shop to main-9f8e7d6 after #812 merged 11:05 UTC | checkout 5xx share 0.4, limit 1, before 0.3
+```
+
+It never proposes reverting a rollback. The rollback deploy also gets its own watch.
 
 ## What you need
 
@@ -41,7 +56,7 @@ In Slack, tags and pull requests are links, and the status word is bold.
 | Kubernetes with kube-state-metrics | Finds the pods, images and restarts. |
 | Prometheus-compatible metrics through a Grafana connection | `grafana_query_metrics`. |
 | A code repository connection (GitHub or GitLab) | Reads the diff and builds commit links. |
-| A gitops repository (optional) | For "roll back". |
+| A gitops repository (optional) | For "roll back" and the rollback check. |
 | Loki (optional) | For log messages the diff changed. |
 
 ## Files
@@ -50,6 +65,8 @@ In Slack, tags and pull requests are links, and the status word is bold.
 |---|---|
 | `workflows/deploy_windows.yaml` | Workflow |
 | `workflows/deploy_windows.cases.json` | Workflow test cases |
+| `../../shared/workflows/verify_after_merge.yaml` | Workflow (once for all templates) |
+| `../../shared/workflows/verify_after_merge.cases.json` | Its test cases |
 | `../../shared/skills/sre-mindset/SKILL.md` | Skill (once for all templates) |
 | `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
 | `skills/post-deploy-checks/SKILL.md` | Skill |
@@ -57,6 +74,15 @@ In Slack, tags and pull requests are links, and the status word is bold.
 | `skills/post-deploy-watch-values/SKILL.md` | Skill, with your values |
 | `agent.md` | Agent |
 | `tests/posts.md` | Tests to run on the draft |
+
+## Workflows
+
+| Workflow | Called when | Numbers come from |
+|---|---|---|
+| `deploy_windows` | At each stage, +10, +30 and +60 minutes | Deploy time, pod start times and tag history the agent reads |
+| `verify_after_merge` | After a rollback pull request merges | The agent's reads of each signal that went bad |
+
+Each workflow is compute only: it reads nothing, and its cases test every rule and boundary.
 
 ## Install
 
@@ -81,7 +107,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
    - `nofire_list_applications` shows your production clusters.
    - `nofire_search_entities` shows the exact service names.
    - Your deploy channel shows the post format.
-2. **Create the workflow.** Create `deploy_windows` from `workflows/deploy_windows.yaml`, then add the cases from `workflows/deploy_windows.cases.json`. Save the workflow before the agent: the agent names it. Drop the `expect` field from each case before you save it; it is there so you can compare outputs.
+2. **Create the workflows.** Create `deploy_windows` from `workflows/deploy_windows.yaml` and `verify_after_merge` from `../../shared/workflows/verify_after_merge.yaml` (skip it if you have it), then add their cases. Save workflows before the agent: the agent names them. Drop the `expect` field from each case before you save it; it is there so you can compare outputs.
 3. **Run the workflow cases.** Every case must end with its `expected_outcome`. For the cases with `expect`, compare each field.
 4. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `post-deploy-checks`, `release-range` and `post-deploy-watch-values`.
 5. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
@@ -105,4 +131,6 @@ Replace `post-deploy-checks`, `release-range`, the shared skills, the workflow a
 
 - Effects that start after +60 minutes (slow leaks, nightly jobs, a flag turned on later) are out of scope. Your SLO alerts own them.
 - The agent remembers nothing between runs. Each stage re-reads the thread.
-- Agent tests simulate workflow calls. Test the workflow with its cases.
+- Agent tests simulate workflow calls. Test the workflows with their cases.
+- Scheduled checks may start without their workflows today. The agent then posts one line, `**Unknown** | ...workflow was not offered to this run...`, and judges nothing. Report it to NOFire AI support with the run's time.
+- The escalation post names the deploy channel and time. It cannot link the deploy post.

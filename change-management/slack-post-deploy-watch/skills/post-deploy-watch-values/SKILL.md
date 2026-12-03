@@ -1,6 +1,6 @@
 ---
 name: post-deploy-watch-values
-description: This account's settings for Post-deploy watch - which Slack post announces a production deploy, the production cluster and namespace, the metrics and logs connections, the label names, the tag format and the repositories. Load with post-deploy-checks. Edit a value, then publish Post-deploy watch again.
+description: This account's settings for Post-deploy watch - which Slack post announces a production deploy, the production cluster and namespace, the metrics and logs connections, the label names, the tag format, the repositories, the escalation channel and the rollback check. Load with post-deploy-checks. Edit a value, then publish Post-deploy watch again.
 ---
 # Post-deploy watch values
 
@@ -40,10 +40,12 @@ Installed from: production-ops-templates, slack-post-deploy-watch. Upgrades repl
 - Code: https://github.com/acme/shop (commits at /commit/<sha>, pull requests at /pull/<n>)
 - Gitops: https://github.com/acme/gitops, branch main
 - Where the production tag is set: apps/shop/overlays/production/kustomization.yaml, field newTag. A rollback sets it back to the previous tag.
+- Application name for rollback titles: shop
 
 ## People and channels
 
-- Escalation channel: #incidents. Only for a broken service or a confirmed regression. Write none to never escalate.
+- Escalation channel: #incidents. Only for a broken service, a confirmed regression or a rollback that did not recover. Write none to never escalate.
+- Rollback check: 45 minutes after the rollback pull request merges (the deploy sync plus a 30-minute window; at most 1440).
 - Root cause: hand off to nofire/rci, the built-in NOFire AI investigator.
 
 ## Changes to the method (optional)
