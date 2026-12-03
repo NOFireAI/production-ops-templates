@@ -48,7 +48,7 @@ The metrics tool from the values, as an instant query (start equals end). F is A
 - history_14d empty and history_unlabelled not empty: the rule drops the cluster label. Read again with CL="" in F; the cluster is then not checked.
 
 Actionability, never from an acknowledgment:
-- Investigations: list_recent_investigations, limit 50. Keep those naming the alertname that started before T minus 5 min (never the one this post started). Read the 2 most recent with nofire_get_investigation; impact found (users saw errors, latency or downtime), none (it concluded no customer impact), else unknown.
+- Investigations: list_recent_investigations, limit 50. Keep those naming the alertname that started before T minus 5 min (never the one this post started). Read the 2 most recent with get_past_investigation; impact found (users saw errors, latency or downtime), none (it concluded no customer impact), else unknown.
 - Open incident, when the post has a service and the values name an incident tool the agent lists: search it for the service as the values say. An incident issue that is not closed is open. It is context ("check if related"), never a duplicate. No incident tool: say "incident not checked" in details only.
 - Paging: severity critical or page. Ticket: anything lower.
 

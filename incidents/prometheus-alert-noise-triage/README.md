@@ -28,9 +28,19 @@ In Slack, files and investigations are links, and the status word is bold.
   - lengthen `for:` as a pull request at once
   - for a threshold or a demotion, asks a person for the value
   - for files it cannot safely edit, gives the exact edit
+- A day after the fix merges, checks it: did the noise drop, and did the user symptom stay normal? It posts one line: `Noise cut`, `**Still noisy**` (with the next fix), or `**Propose going back**` (reply `revert` to undo it behind Approve).
+- For a noisy threshold on an error ratio or latency, suggests multiwindow burn-rate alerts on your SLO. Reply `pr burn-rate` to get a new rule file. The old rule stays until a person removes it. Never for cause alerts such as crash loops or disk.
+- Notes a rule with no runbook link.
 - On request, ranks the noisiest alerts of the week.
 
 It never silences, deletes a rule, touches paging routes or relaxes an SLO alert.
+
+## Workflows
+
+| Workflow | Called when | Numbers come from |
+|---|---|---|
+| `prepare_rule_change` | Known noise, before the pull request | The rule file the agent reads whole |
+| `verify_after_merge` (shared) | 24 h after the fix merges | Episodes and symptom reads since the merge |
 
 ## What you need
 
@@ -48,6 +58,8 @@ It never silences, deletes a rule, touches paging routes or relaxes an SLO alert
 |---|---|
 | `workflows/prepare_rule_change.yaml` | Workflow |
 | `workflows/prepare_rule_change.cases.json` | Workflow test cases |
+| `../../shared/workflows/verify_after_merge.yaml` | Workflow (once for all templates) |
+| `../../shared/workflows/verify_after_merge.cases.json` | Workflow test cases |
 | `../../shared/skills/sre-mindset/SKILL.md` | Skill (once for all templates) |
 | `../../shared/skills/terse-voice/SKILL.md` | Skill (once for all templates) |
 | `skills/alert-noise-runbook/SKILL.md` | Skill |
@@ -74,8 +86,8 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 ### By hand
 
-1. **Fill in your values.** Copy `skills/alert-noise-triage-values/SKILL.md` and replace every example value: alert channel, cluster label and value, metrics connection, where rules live, symptom queries. `nofire_list_applications` shows your production clusters.
-2. **Create the workflow.** Create `prepare_rule_change` from `workflows/prepare_rule_change.yaml`, then add the cases from `workflows/prepare_rule_change.cases.json`. Save the workflow before the agent: the agent names it. Drop the `expect` field from each case before you save it.
+1. **Fill in your values.** Copy `skills/alert-noise-triage-values/SKILL.md` and replace every example value: alert channel, cluster label and value, metrics connection, where rules live, symptom queries, SLO targets. `nofire_list_applications` shows your production clusters.
+2. **Create the workflows.** Create `prepare_rule_change` and, if your account doesn't have it yet, `verify_after_merge`, each with its cases. Save the workflows before the agent: the agent names them. Drop the `expect` field from each case before you save it.
 3. **Run the workflow cases.** Every case must end with its `expected_outcome`. For the cases with `expect`, compare each field.
 4. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `alert-noise-runbook` and `alert-noise-triage-values`.
 5. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
@@ -101,4 +113,7 @@ Replace `alert-noise-runbook`, the shared skills, the workflow and `agent.md` wi
 - Known noise needs at least 2 earlier investigations with no customer impact. Without them the answer is "possible", and nothing is proposed.
 - Only PrometheusRule-style YAML gets a pull request. Terraform, Alertmanager config and Grafana-managed rules get an exact edit for a person.
 - Too tight and duplicate are unsourced rules of thumb; the team confirms them.
-- The agent remembers nothing between runs.
+- The agent remembers nothing between runs. The day-after check reads its numbers again from the thread and the metrics.
+- The check after a merge needs `schedule_check` to wake the agent after the merge. If the pull request is closed without merging, no check runs.
+- Scheduled and delayed runs may not get workflows today. The agent then answers one `**Unknown**` line instead of guessing.
+- Burn-rate rules need a histogram bucket at the latency threshold, or an error and a total counter of one metric family.

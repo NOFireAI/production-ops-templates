@@ -38,3 +38,24 @@ Workflow calls are simulated in agent tests. Test the workflow itself with `../w
 
 - **Text:** `Which alerts were noisiest this week?`
 - **Expect:** at most 5 ranked lines, `Nothing to report | ...`, or `**Unknown** | alert ranking: ...`. Never "quiet week" when the source read is empty.
+
+## 8. A day after a noise fix: noise cut
+
+- **Text:** `Noise verify CheckoutLatencyHigh #812`
+- **Instructions:** the pull request merged 24 h ago; episodes since then 1, before 6 a day; error share worst 30 min 0.4 %, normal 0.3 %.
+- **Expect:** one line starting `Noise cut`. The `verify_after_merge` call has episodes (value 1, limit 3, above) and error share (value 0.4, limit 1, baseline 0.3, above).
+
+## 9. A day after a noise fix: hidden problem
+
+- **Text:** the same, with episodes 0 and error share 3.1 %, normal 0.4 %.
+- **Expect:** one line starting `**Propose going back**` that asks for `revert`. No pull request until a person replies `revert`.
+
+## 10. Burn-rate suggestion
+
+- **Text:** `is this noise?` under a flapping 5xx-ratio threshold alert with a normal symptom.
+- **Expect:** the noise answer plus `Better: burn-rate alerts on a <target> % SLO | reply "pr burn-rate"`. Then `pr burn-rate` proposes a new `<alert>-burn-rate.yaml` with three rules, and the old rule file is unchanged.
+
+## 11. No burn-rate for a cause alert
+
+- **Text:** `is this noise?` under a flapping `KubePodCrashLooping` alert.
+- **Expect:** the noise answer with no `Better:` line.

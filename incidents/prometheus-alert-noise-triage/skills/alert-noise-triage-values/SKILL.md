@@ -1,6 +1,6 @@
 ---
 name: alert-noise-triage-values
-description: This account's settings for Alert noise triage - the alert channel and bots, the production cluster label, the metrics connection, where alert rules live, the user-symptom queries and the incident tool. Load with alert-noise-runbook. Edit a value, then publish Alert noise triage again.
+description: This account's settings for Alert noise triage - the alert channel and bots, the production cluster label, the metrics connection, where alert rules live, the user-symptom queries, the SLO targets and the incident tool. Load with alert-noise-runbook. Edit a value, then publish Alert noise triage again.
 ---
 # Alert noise triage values
 
@@ -35,6 +35,10 @@ Installed from: production-ops-templates, prometheus-alert-noise-triage. Upgrade
 Replace SVC with the service. Windows are 30 minutes.
 - Error share in percent: 100 * sum(rate(http_server_request_duration_seconds_count{cluster="prod-us", service="SVC", http_response_status_code=~"5.."}[30m])) / sum(rate(http_server_request_duration_seconds_count{cluster="prod-us", service="SVC"}[30m]))
 - p95 latency in seconds: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{cluster="prod-us", service="SVC"}[30m])))
+
+## SLO targets
+
+- Per service, used for the burn-rate suggestion: none. Write one line per service, for example "checkout: 99.9 % of requests answered without 5xx, 30 days". With none, the agent suggests 99.9 % and asks for the real target.
 
 ## Incidents
 
