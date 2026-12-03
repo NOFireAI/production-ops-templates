@@ -11,7 +11,11 @@ Why sized this way: origin: Raise worker memory for batch import (#341, merged 2
 Next: approve or reject the change below
 ```
 
-A weekly run with nothing worth changing posts nothing.
+A weekly run with nothing worth changing posts nothing. A day after an approved change merges, it posts one line in the same thread:
+
+```
+Keep | Rightsize worker after #412 merged 10:00 UTC | memory peak of request 0.62, limit 1
+```
 
 ## What it does
 
@@ -20,6 +24,16 @@ A weekly run with nothing worth changing posts nothing.
 - Applies one fixed rule, based on KRR simple and the VPA recommender, with floors so small changes stay quiet.
 - Holds a change when it would be risky: recent OOMKilled, throttling, an HPA on that resource, a recent request change, too little data.
 - Ranks the candidates and proposes at most one change per run. It never merges, and never adds or removes a CPU limit.
+- Shows dollars per month when you name a price source, split CPU and memory the OpenCost way. It says "saves a node" only when the change frees a whole node.
+- Checks the change after it merges: OOMKilled, restarts, throttling and memory against the new request. It posts Keep, or proposes a revert behind Approve.
+
+## How a change flows
+
+1. The weekly run reads 14 days of usage and calls `size_a_workload`.
+2. The agent proposes one pull request. It opens only when a person clicks Approve.
+3. The agent calls `schedule_check` with `after: merge`. The platform wakes it after the merge.
+4. The agent reads the signals since the merge and calls `verify_after_merge`.
+5. It posts Keep, or Propose going back with a revert pull request behind Approve.
 
 ## What you need
 
@@ -29,6 +43,7 @@ A weekly run with nothing worth changing posts nothing.
 | Prometheus-compatible metrics through a Grafana connection | `grafana_query_metrics`. 14 days of retention. |
 | A gitops repository connection (GitHub or GitLab) | Reads the resources file and proposes the change. |
 | A schedule trigger | The weekly run. |
+| AWS Cost Explorer (optional) | Dollars per month. |
 
 ## Files
 
@@ -52,7 +67,7 @@ A weekly run with nothing worth changing posts nothing.
 | `size_a_workload` | Once per run, with every workload | The agent's 14-day reads and your values |
 | `verify_after_merge` | A day after an approved pull request merges | The agent's reads since the merge |
 
-Each workflow is compute only: it reads nothing, and its cases test every rule and boundary. The `agent.md` and skill in this release still do the math themselves. The next release switches them to the workflows.
+Each workflow is compute only: it reads nothing, and its cases test every rule and boundary. The agent does the reads and passes the numbers in.
 
 ## Install
 
@@ -73,7 +88,7 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 
 ### By hand
 
-1. **Fill in your values.** Copy `skills/rightsizing-scout-values/SKILL.md` and replace every example value: cluster, namespace, workloads, metrics connection, gitops repository and the file that holds the resource requests. `nofire_list_applications` shows your production clusters.
+1. **Fill in your values.** Copy `skills/rightsizing-scout-values/SKILL.md` and replace every example value: cluster, namespace, workloads, metrics connection, gitops repository, the file that holds the resource requests, the price source (or none) and the verify delay. `nofire_list_applications` shows your production clusters.
 2. **Create the workflows.** Create `size_a_workload` and `verify_after_merge` from their `.yaml` files, then add their cases. Drop each case's `expect` field before you save it, run the cases, and compare the outputs with `expect`. Create workflows before the agent: a spec can only name a workflow that exists.
 3. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `rightsizing-checks` and `rightsizing-scout-values`.
 4. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
@@ -95,7 +110,7 @@ Replace `rightsizing-checks`, the shared skills and `agent.md` with the new rele
 
 ## Limits
 
-- No dollar amounts: the agent has no price source. It reports cores and GiB.
+- Dollars need AWS Cost Explorer. Without a price source, or when credits pay the whole bill, it reports cores and GiB only.
 - One change per run, and none within 14 days of another request change.
-- No automatic check after a merge. Ask the agent about the workload a day after it rolls out.
+- Scheduled runs may start without their workflows today. The agent then posts one line, `**Unknown** | Rightsizing Scout: the size_a_workload workflow was not offered to this run...`, and sizes nothing. Report it to NOFire AI support with the run's time.
 - Sandboxed runtimes (Kata Containers, gVisor, Firecracker-based runtimes) may not expose CFS throttling metrics (`container_cpu_cfs_*`). With a CPU limit and no throttling data, the rule holds every CPU decrease, so those workloads get memory changes only.
