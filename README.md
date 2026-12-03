@@ -56,6 +56,8 @@ Every fix follows one loop. A person approves each write.
 
 Rules live in compute-only workflows: they read nothing, and their test cases prove every boundary.
 
+If a run does not get its workflow, the agent posts one **Unknown** line and changes nothing. Log Optimiser is the skill-only example: it shows the same loop without a workflow.
+
 ## How a template works
 
 ```

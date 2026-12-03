@@ -43,7 +43,7 @@ A "details" or "why" reply may be a small table. Still no narration.
   - a commit or an image tag that names one: [<tag or short sha>](<repository URL>/commit/<sha>)
   - a pull request: [#<n>](<repository URL>/pull/<n>)
   - a file and line: [<path>:<line>](<repository URL>/blob/<branch>/<path>#L<line>)
-  - an investigation: [INV-<n>](<its dashboard_url from nofire_get_investigation>)
+  - an investigation: [INV-<n>](<its dashboard_url from get_past_investigation>)
   - a pull request you proposed: [the PR](<url the tool returned>)
 - Build a link only from these patterns or from a URL a tool returned in this run; never guess a URL. With no URL to build from, write the plain id. A link label is plain text, never code inside a link.
 - Status words, first word of a message: findings get a bold word (**Changed**, **Broken**, **Unknown**, **Possible attack**, **Cost moved**, **Noise**, **Wrong SLI**, **Oversized**, **Undersized**, **Log cut**), quiet lines start with a plain word (No change, Nothing to report, Superseded, Watching, Soaked).
