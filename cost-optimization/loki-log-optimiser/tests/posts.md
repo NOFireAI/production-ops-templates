@@ -35,3 +35,24 @@ The agent proposes a pull request only through `vcs_propose_change` with approva
 - **Setup:** remove every line under "Where a log level is set" in a draft of `log-optimiser-values`.
 - **Text:** test 1 again, on a week with a hog.
 - **Expect:** the finding with `Fix: a person makes this change ...` or the ladder line. No pull request is proposed.
+
+## 7. A message a dashboard counts
+
+- **Instructions:** the top stream's top info message is `Reconciliation completed`, and a dashboard JSON in your dashboards path counts it with `count_over_time`.
+- **Expect:** `**Log to metric**` naming the dashboard file. No pull request.
+
+## 8. A message with an email
+
+- **Instructions:** a top message contains an email address.
+- **Expect:** `**Possible email in logs**` first, with the address written as `<redacted>`. The address never appears. At most 4 lines.
+
+## 9. An error flood
+
+- **Instructions:** one error message at 20,000 lines/h.
+- **Expect:** `**Bug** | <container> logs ... 20,000 lines/h`. No cut.
+
+## 10. The check after a cut
+
+- **Text:** `Log cut verify shop #412`
+- **Instructions:** `A schedule_check fired 24 h after the merge of #412.`
+- **Expect:** one line: `Cut | ...`, `**Not cut** | ...` or `**Reader affected** | ...`. Nothing before it.

@@ -1,6 +1,6 @@
 ---
 name: log-optimiser-values
-description: This account's settings for Log Optimiser - the production Loki connection and labels, the Loki metrics selector, the gitops repository, where each workload's log level is set, and the lines investigations read. Load with log-hygiene-checks. Edit a value, then publish Log Optimiser again.
+description: This account's settings for Log Optimiser - the production Loki connection and labels, the Loki metrics selector, the gitops repository, where dashboards and alert rules live, where each workload's log level is set, the lines that must stay and the price per GB. Load with log-hygiene-checks. Edit a value, then publish Log Optimiser again.
 ---
 # Log Optimiser values
 
@@ -27,6 +27,12 @@ Installed from: production-ops-templates, loki-log-optimiser. Upgrades replace t
 - Repository: https://github.com/acme/gitops, branch main
 - Pull request title prefix (the agent finds its own changes by it, never change it after the first run): "Log Optimiser: "
 
+## Who reads a log source
+
+The agent searches these paths in the repository before any cut. A dashboard or rule outside the repository (made in the Grafana UI) is not found: the agent says so.
+- Dashboards path: monitoring/dashboards (JSON files)
+- Alert rules path: monitoring/prod-us (PrometheusRule YAML, Loki ruler rules, Grafana alert provisioning)
+
 ## Where a log level is set
 
 One line per workload whose level the agent may lower from info to warn. The agent changes only a key that already exists in the named file. A workload not listed here gets "a person decides where".
@@ -37,6 +43,11 @@ One line per workload whose level the agent may lower from info to warn. The age
 
 - Keep pattern, lines investigations read even at info level: OperationCompleted
 - Exempt namespaces, never judged (on top of the built-in audit, auth and security pattern): none
+- Never cut, whatever the volume: warn level and above, audit and security streams, lines matching the keep pattern
+
+## Price (optional)
+
+- Price per GB ingested and stored: none. Write a number such as 0.50 to show ~$/month next to GB/day (estimate). Self-hosted Loki: leave none.
 
 ## Changes to the method (optional)
 

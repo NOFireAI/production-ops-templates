@@ -1,6 +1,8 @@
 # loki-log-optimiser
 
-Finds the production log source worth cutting in Loki. Once a week, or when you ask, it ranks namespaces by lines per hour against last week, checks who reads the source, and proposes the smallest safe fix: one log level change from info to warn, behind an Approve button.
+Finds the production log source worth cutting in Loki, and flags logs that hide a bug or leak a secret. Once a week, or when you ask, it ranks namespaces by lines per hour against last week, checks who reads the source, and proposes the smallest safe fix: one log level change from info to warn, behind an Approve button.
+
+This is the skill-only template: the rule lives in a skill, not a workflow, so you can see both styles.
 
 A finding looks like this:
 
@@ -11,6 +13,14 @@ Fix: info to warn on checkout, removes ~33,000 lines/h (~0.28 GB/day, estimate)
 Next: approve or reject the pull request below, or reply "details".
 ```
 
+Other findings come first, one line each:
+
+```
+Possible email in logs | shop/checkout: `order placed for email=<redacted>` | owner removes it from the code; rotate it if it is a credential
+Bug | worker logs `failed to connect to payments: connection refused` 20,000 lines/h | the owning service fixes the cause; not a log cut
+Log to metric | `order placed` 9,000 lines/h, counted on monitoring/dashboards/orders.json | owner adds a counter metric, then removes the line
+```
+
 A weekly run with nothing to change posts nothing.
 
 ## What it does
@@ -18,9 +28,14 @@ A weekly run with nothing to change posts nothing.
 - Reads cluster-wide volume by namespace for this week, last week, the last day and the same day last week.
 - Applies one fixed rule table: a source that crossed 10% of lines and grew 1.2x, a large steady source (monthly), growers and new sources (notes only), lines with no namespace label, and a sudden drop in total lines.
 - Checks Loki's own discard counters for rate or stream limits.
-- For each candidate: finds the top container, its level mix, and who reads it (alert rules, dashboards in git, investigations).
+- For each candidate: finds the top container, its level mix and top messages, and who reads it: alert rules and dashboards found by searching your repository, and investigations. If the search fails, it proposes nothing.
+- Flags, whatever the volume:
+  - **Possible secret:** a top message that looks like it carries an email, token, key, password or card number. The value is always shown as `<redacted>`.
+  - **Bug:** one error message at 1,000 lines/h or more. A bug for its owner, never a cut.
+  - **Log to metric:** a message a dashboard only counts, or a repeated status line. The fix is a counter metric in code.
 - Proposes at most one pull request per run, for a workload whose level setting you listed. A person approves it, and a reviewer merges it.
-- Checks its own past changes 1 to 7 days after merge: cut or not cut.
+- A day after the merge, checks the cut and its readers: `Cut`, `**Not cut**`, or `**Reader affected**` (reply `revert` to set the level back, behind Approve).
+- Shows dollars only when you set a price per GB.
 - Never touches warn, error, audit or security lines, never writes a collector drop rule, never raises a Loki limit.
 
 ## What you need
@@ -30,7 +45,7 @@ A weekly run with nothing to change posts nothing.
 | Loki, reached through a Grafana connection | `log_message_counts` reads volume by label. |
 | Loki's own metrics in Prometheus (optional) | Ingest bytes and discards. Without them, limits are "not checked". |
 | Grafana alert rules (optional) | `grafana_list_alerts` shows who reads a source. |
-| A gitops repository connection (GitHub or GitLab) | Reads level settings and proposes the change. |
+| A gitops repository connection (GitHub or GitLab) | Reads level settings, searches dashboards and alert rules, proposes the change. |
 | A schedule trigger | The weekly run. |
 
 ## Files
@@ -44,7 +59,7 @@ A weekly run with nothing to change posts nothing.
 | `agent.md` | Agent |
 | `tests/posts.md` | Tests to run on the draft |
 
-No workflow: the rule table is in the skill.
+No workflow: the rule table is in the skill. The check after a cut uses `schedule_check` and the skill's own rule, not `verify_after_merge`.
 
 ## Install
 
@@ -68,9 +83,10 @@ The agent follows the steps below with the MCP tools. It saves nothing until you
 1. **Fill in your values.** Copy `skills/log-optimiser-values/SKILL.md` and replace every example value:
    - the Loki connection, the cluster selector and the namespace and container labels
    - the Loki metrics selector, or none
-   - the gitops repository
+   - the gitops repository, and the paths that hold dashboards and alert rules
    - one line per workload whose log level the agent may lower: file, key and the restart it needs
    - the keep pattern for lines investigations read at info level
+   - the price per GB, or none
 2. **Create the skills.** Create `sre-mindset` and `terse-voice` if your account does not have them yet, then `log-hygiene-checks` and `log-optimiser-values`.
 3. **Create the agent** from `agent.md`. Add `team:` if your account uses teams.
 4. **Test the draft** with each test in `tests/posts.md`.
@@ -94,6 +110,9 @@ Replace `log-hygiene-checks`, the shared skills and `agent.md` with the new rele
 - `log_message_counts` reads at most 48 hours, and long cluster-wide reads fail. Volume is sampled one hour at a time (4 hours for each week, 2 for each day), so a short burst between samples can be missed.
 - Only the top 50 namespaces and 5 candidates are read. A source below the top 50 last week is compared with an upper bound.
 - No bytes per source: GB per day is lines times the average line size, an estimate.
-- Not checked: whether anyone reads a source outside alert rules, dashboards in git and investigations; Loki ruler rules; label cardinality.
+- No tool gives Loki query stats, so "who reads it" comes only from searching your repository and investigations. Dashboards made in the Grafana UI are not found.
+- The secret check looks at the top 5 messages per level, by judgment. It is not a pattern scanner.
+- Not checked: Loki ruler rules outside the repository; label cardinality.
+- Scheduled and delayed runs may not get every tool today. A run that cannot read says one `**Unknown**` line.
 - The only proposed fix is a level change from info to warn on a workload you listed. Drop rules and sampling are written by a person.
 - Built for Loki. Other log backends need a different template.
