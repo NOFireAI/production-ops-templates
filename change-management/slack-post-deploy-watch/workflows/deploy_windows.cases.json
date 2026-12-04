@@ -3,19 +3,19 @@
     "name": "A normal verdict",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-23T10:40:00Z",
+      "now": "2025-01-13T10:40:00Z",
       "stage": "verdict",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795428180
+          "pod_start": 1736762580
         }
       ]
     },
@@ -33,19 +33,19 @@
     "name": "B too early (early)",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-23T10:05:00Z",
+      "now": "2025-01-13T10:05:00Z",
       "stage": "early",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795428120
+          "pod_start": 1736762520
         }
       ]
     },
@@ -60,27 +60,27 @@
     "name": "C several services, soak",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-23T11:00:00Z",
+      "now": "2025-01-13T11:00:00Z",
       "stage": "soak",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795427700
+          "pod_start": 1736762100
         },
         {
           "service": "worker",
-          "pod_start": 1795428270
+          "pod_start": 1736762670
         },
         {
           "service": "search",
-          "pod_start": 1795356000
+          "pod_start": 1736690400
         },
         {
           "service": "cart",
@@ -107,7 +107,7 @@
     "name": "D empty list, run now",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
@@ -127,19 +127,19 @@
     "name": "E stage inside warmup",
     "expected_outcome": "stopped",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 10,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-23T10:05:00Z",
+      "now": "2025-01-13T10:05:00Z",
       "stage": "early",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795428120
+          "pod_start": 1736762520
         }
       ]
     },
@@ -149,23 +149,23 @@
     "name": "F not rolled, slack edge",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-23T10:00:00Z",
+      "deploy_time": "2025-01-13T10:00:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-23T10:40:00Z",
+      "now": "2025-01-13T10:40:00Z",
       "stage": "verdict",
       "pods": [
         {
           "service": "gateway",
-          "pod_start": 1795427399
+          "pod_start": 1736761799
         },
         {
           "service": "ingest",
-          "pod_start": 1795427400
+          "pod_start": 1736761800
         }
       ]
     },
@@ -175,39 +175,39 @@
     "name": "G early, 1 minute after the deploy post",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-26T07:33:00Z",
+      "deploy_time": "2025-01-16T07:33:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-26T07:34:17Z",
+      "now": "2025-01-16T07:34:17Z",
       "stage": "early",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795677957
+          "pod_start": 1737012357
         },
         {
           "service": "cart",
-          "pod_start": 1795677980
+          "pod_start": 1737012380
         },
         {
           "service": "gateway",
-          "pod_start": 1795677907
+          "pod_start": 1737012307
         },
         {
           "service": "ingest",
-          "pod_start": 1795677948
+          "pod_start": 1737012348
         },
         {
           "service": "search",
-          "pod_start": 1795677907
+          "pod_start": 1737012307
         },
         {
           "service": "worker",
-          "pod_start": 1795677953
+          "pod_start": 1737012353
         }
       ]
     },
@@ -217,19 +217,19 @@
     "name": "H no tags: before window from the deploy time",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-26T13:33:20Z",
+      "deploy_time": "2025-01-16T13:33:20Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-26T14:10:00Z",
+      "now": "2025-01-16T14:10:00Z",
       "stage": "verdict",
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795700100
+          "pod_start": 1737034500
         }
       ]
     },
@@ -239,33 +239,33 @@
     "name": "I one settled previous tag: baseline unchanged",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-26T13:33:20Z",
+      "deploy_time": "2025-01-16T13:33:20Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-26T14:10:00Z",
+      "now": "2025-01-16T14:10:00Z",
       "stage": "verdict",
       "new_tag": "main-bbbbbbb",
       "settle_minutes": 35,
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795700100
+          "pod_start": 1737034500
         }
       ],
       "tags": [
         {
           "tag": "main-aaaaaaa",
-          "first_seen": 1795689200,
-          "last_seen": 1795700060
+          "first_seen": 1737023600,
+          "last_seen": 1737034460
         },
         {
           "tag": "main-bbbbbbb",
-          "first_seen": 1795699880,
-          "last_seen": 1795702000
+          "first_seen": 1737034280,
+          "last_seen": 1737036400
         }
       ]
     },
@@ -275,98 +275,98 @@
     "name": "J replay: 11 tags in 6 hours, as of the deploy post",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-25T20:46:00Z",
+      "deploy_time": "2025-01-15T20:46:00Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-25T20:46:00Z",
+      "now": "2025-01-15T20:46:00Z",
       "stage": "verdict",
       "new_tag": "main-d4d4d4d",
       "settle_minutes": 35,
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795638007
+          "pod_start": 1736972407
         },
         {
           "service": "cart",
-          "pod_start": 1795638626
+          "pod_start": 1736973026
         },
         {
           "service": "gateway",
-          "pod_start": 1795639271
+          "pod_start": 1736973671
         },
         {
           "service": "ingest",
-          "pod_start": 1795637965
+          "pod_start": 1736972365
         },
         {
           "service": "search",
-          "pod_start": 1795637942
+          "pod_start": 1736972342
         },
         {
           "service": "worker",
-          "pod_start": 1795637954
+          "pod_start": 1736972354
         }
       ],
       "tags": [
         {
           "tag": "main-a1a1a1a",
-          "first_seen": 1795629522,
-          "last_seen": 1795635642
+          "first_seen": 1736963922,
+          "last_seen": 1736970042
         },
         {
           "tag": "main-e5e5e5e",
-          "first_seen": 1795619682,
-          "last_seen": 1795620942
+          "first_seen": 1736954082,
+          "last_seen": 1736955342
         },
         {
           "tag": "main-f6f6f6f",
-          "first_seen": 1795621602,
-          "last_seen": 1795625982
+          "first_seen": 1736956002,
+          "last_seen": 1736960382
         },
         {
           "tag": "main-0a0a0a0",
-          "first_seen": 1795625922,
-          "last_seen": 1795629582
+          "first_seen": 1736960322,
+          "last_seen": 1736963982
         },
         {
           "tag": "main-1b1b1b1",
-          "first_seen": 1795620522,
-          "last_seen": 1795621002
+          "first_seen": 1736954922,
+          "last_seen": 1736955402
         },
         {
           "tag": "main-d4d4d4d",
-          "first_seen": 1795637982,
-          "last_seen": 1795639542
+          "first_seen": 1736972382,
+          "last_seen": 1736973942
         },
         {
           "tag": "main-2c2c2c2",
-          "first_seen": 1795618002,
-          "last_seen": 1795618362
+          "first_seen": 1736952402,
+          "last_seen": 1736952762
         },
         {
           "tag": "main-c3c3c3c",
-          "first_seen": 1795636902,
-          "last_seen": 1795638162
+          "first_seen": 1736971302,
+          "last_seen": 1736972562
         },
         {
           "tag": "main-3d3d3d3",
-          "first_seen": 1795618362,
-          "last_seen": 1795619742
+          "first_seen": 1736952762,
+          "last_seen": 1736954142
         },
         {
           "tag": "main-b2b2b2b",
-          "first_seen": 1795635642,
-          "last_seen": 1795636962
+          "first_seen": 1736970042,
+          "last_seen": 1736971362
         },
         {
           "tag": "main-4e4e4e4",
-          "first_seen": 1795621002,
-          "last_seen": 1795621602
+          "first_seen": 1736955402,
+          "last_seen": 1736956002
         }
       ]
     },
@@ -387,63 +387,63 @@
     "name": "K replay: posted 20:20, judged as of 20:46",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-25T20:20:49Z",
+      "deploy_time": "2025-01-15T20:20:49Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-25T20:46:00Z",
+      "now": "2025-01-15T20:46:00Z",
       "stage": "verdict",
       "new_tag": "main-d4d4d4d",
       "settle_minutes": 35,
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795638007
+          "pod_start": 1736972407
         },
         {
           "service": "cart",
-          "pod_start": 1795638626
+          "pod_start": 1736973026
         },
         {
           "service": "gateway",
-          "pod_start": 1795639271
+          "pod_start": 1736973671
         },
         {
           "service": "ingest",
-          "pod_start": 1795637965
+          "pod_start": 1736972365
         },
         {
           "service": "search",
-          "pod_start": 1795637942
+          "pod_start": 1736972342
         },
         {
           "service": "worker",
-          "pod_start": 1795637954
+          "pod_start": 1736972354
         }
       ],
       "tags": [
         {
           "tag": "main-a1a1a1a",
-          "first_seen": 1795629522,
-          "last_seen": 1795635642
+          "first_seen": 1736963922,
+          "last_seen": 1736970042
         },
         {
           "tag": "main-b2b2b2b",
-          "first_seen": 1795635642,
-          "last_seen": 1795636902
+          "first_seen": 1736970042,
+          "last_seen": 1736971302
         },
         {
           "tag": "main-c3c3c3c",
-          "first_seen": 1795636902,
-          "last_seen": 1795637982
+          "first_seen": 1736971302,
+          "last_seen": 1736972382
         },
         {
           "tag": "main-d4d4d4d",
-          "first_seen": 1795637982,
-          "last_seen": 1795639542
+          "first_seen": 1736972382,
+          "last_seen": 1736973942
         }
       ]
     },
@@ -453,43 +453,43 @@
     "name": "L stack: new tag after two unjudged deploys",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-25T20:20:49Z",
+      "deploy_time": "2025-01-15T20:20:49Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-25T20:45:00Z",
+      "now": "2025-01-15T20:45:00Z",
       "stage": "verdict",
       "new_tag": "main-d4d4d4d",
       "settle_minutes": 35,
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795638100
+          "pod_start": 1736972500
         }
       ],
       "tags": [
         {
           "tag": "main-a1a1a1a",
-          "first_seen": 1795629600,
-          "last_seen": 1795636000
+          "first_seen": 1736964000,
+          "last_seen": 1736970400
         },
         {
           "tag": "main-b2b2b2b",
-          "first_seen": 1795635700,
-          "last_seen": 1795637300
+          "first_seen": 1736970100,
+          "last_seen": 1736971700
         },
         {
           "tag": "main-c3c3c3c",
-          "first_seen": 1795636980,
-          "last_seen": 1795638400
+          "first_seen": 1736971380,
+          "last_seen": 1736972800
         },
         {
           "tag": "main-d4d4d4d",
-          "first_seen": 1795638000,
-          "last_seen": 1795639000
+          "first_seen": 1736972400,
+          "last_seen": 1736973400
         }
       ]
     },
@@ -500,7 +500,7 @@
         "main-b2b2b2b",
         "main-c3c3c3c"
       ],
-      "settled_end": "2026-11-25T19:41:40Z",
+      "settled_end": "2025-01-15T19:41:40Z",
       "minutes_to_wait": 8
     }
   },
@@ -508,43 +508,43 @@
     "name": "M stack with semver tags",
     "expected_outcome": "succeeded",
     "inputs": {
-      "deploy_time": "2026-11-25T20:20:49Z",
+      "deploy_time": "2025-01-15T20:20:49Z",
       "early_minutes": 10,
       "verdict_minutes": 30,
       "soak_minutes": 60,
       "warmup_minutes": 5,
       "slack_minutes": 10,
       "window_minutes": 30,
-      "now": "2026-11-25T20:45:00Z",
+      "now": "2025-01-15T20:45:00Z",
       "stage": "verdict",
       "new_tag": "v2.4.0",
       "settle_minutes": 35,
       "pods": [
         {
           "service": "checkout",
-          "pod_start": 1795638100
+          "pod_start": 1736972500
         }
       ],
       "tags": [
         {
           "tag": "v2.3.0",
-          "first_seen": 1795629600,
-          "last_seen": 1795636000
+          "first_seen": 1736964000,
+          "last_seen": 1736970400
         },
         {
           "tag": "v2.3.1",
-          "first_seen": 1795635700,
-          "last_seen": 1795637300
+          "first_seen": 1736970100,
+          "last_seen": 1736971700
         },
         {
           "tag": "v2.3.2",
-          "first_seen": 1795636980,
-          "last_seen": 1795638400
+          "first_seen": 1736971380,
+          "last_seen": 1736972800
         },
         {
           "tag": "v2.4.0",
-          "first_seen": 1795638000,
-          "last_seen": 1795639000
+          "first_seen": 1736972400,
+          "last_seen": 1736973400
         }
       ]
     },
@@ -555,7 +555,7 @@
         "v2.3.1",
         "v2.3.2"
       ],
-      "settled_end": "2026-11-25T19:41:40Z",
+      "settled_end": "2025-01-15T19:41:40Z",
       "minutes_to_wait": 8
     }
   }
