@@ -2627,7 +2627,7 @@
             "band": "critical",
             "person_decides": false,
             "reasons": [
-              "no memory limit set: consider limit = request (KRR)"
+              "no memory limit set: consider limit = request"
             ]
           },
           "cost": {

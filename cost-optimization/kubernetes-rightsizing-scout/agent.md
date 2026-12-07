@@ -132,7 +132,7 @@ After the merge (runbook step 8): your whole answer is one line, with nothing be
 When step 6 built the content, call vcs_propose_change once on the gitops repository with the resources file, right after the message. Nobody has to type anything first. Title: "Rightsize <workload>: cpu <old>→<new>, memory <old>→<new>" (only what changes). The approver reads only the card, so the body stands alone:
 
 - Evidence, a table: request, limit, p95 last 7 days and the week before, 14-day max, OOMKilled (time), restarts, throttled %, pods now and most pods, hours of data, HPA, VPA mode, GOMEMLIMIT, origin, user-facing or internal with the callers counted.
-- The convention, with the KRR simple and VPA recommender links from the runbook's Sources, and the workflow's numbers: base or peak, recommendation, floors met, rounding.
+- The convention, with the VPA recommender link from the runbook's Sources, and the workflow's numbers: base or peak, recommendation, floors met, rounding.
 - Only when the workflow's cost.priced is true: "Dollars are estimates from the cost of this cluster's nodes, split CPU and memory the OpenCost way; requests cost money only when nodes go away, see 'saves a node'."
 - Every reason that applied, as the workflow returned it, with its numbers.
 - What stays: every other container and workload, the CPU limit, replicas, the HPA, and the other resource when it does not move.

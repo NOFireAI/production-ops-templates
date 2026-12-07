@@ -88,6 +88,5 @@ A scheduled run posts only for an undersized or oversized workload that fits a n
 
 ## Sources
 
-KRR simple (CPU p95, memory max +15 percent, limit = request), VPA recommender (OOM bump, 192 h), CPUThrottlingHigh (25 percent), Go GC guide (GOMEMLIMIT), OpenCost (CPU and memory price weights). Ratio 4, two windows, rounding: ours.
-- KRR simple: https://github.com/robusta-dev/krr/blob/main/robusta_krr/strategies/simple.py
+Sizing: CPU p95 per pod with no margin; memory: highest use plus 15 percent, limit equal to request. VPA recommender (OOM bump, 192 h), CPUThrottlingHigh (25 percent), Go GC guide (GOMEMLIMIT), OpenCost (CPU and memory price weights). Ratio 4, two windows, rounding: ours.
 - VPA recommender flags: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/flags.md

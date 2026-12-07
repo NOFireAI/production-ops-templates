@@ -21,7 +21,7 @@ Keep | Rightsize worker after #412 merged 10:00 UTC | memory peak of request 0.6
 
 - Reads 14 days of CPU, memory, restarts, OOMKilled and throttling per workload.
 - Finds why each workload is sized as it is: the pull request that set the request, HPA, VPA, GOMEMLIMIT, an exclude marker.
-- Applies one fixed rule, based on KRR simple and the VPA recommender, with floors so small changes stay quiet.
+- Applies one fixed rule (CPU p95 per pod with no margin; memory: highest use plus 15 percent, limit equal to request; the OOM bump and minimum history from the Kubernetes VPA recommender), with floors so small changes stay quiet.
 - Holds a change when it would be risky: recent OOMKilled, throttling, an HPA on that resource, a recent request change, too little data.
 - Ranks the candidates and proposes at most one change per run. It never merges, and never adds or removes a CPU limit.
 - Shows dollars per month when you name a price source, split CPU and memory the OpenCost way. It says "saves a node" only when the change frees a whole node.

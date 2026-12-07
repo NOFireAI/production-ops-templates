@@ -5,6 +5,6 @@ This product includes material adapted from caveman
 (https://github.com/JuliusBrussee/caveman), licensed under the Apache License 2.0.
 The terse-voice skill adapts its writing rules for on-call readers.
 
-Rightsizing thresholds cite KRR (https://github.com/robusta-dev/krr) and the
-Kubernetes Vertical Pod Autoscaler (https://github.com/kubernetes/autoscaler),
-both licensed under the Apache License 2.0. No code from either is included.
+Rightsizing thresholds cite the Kubernetes Vertical Pod Autoscaler
+(https://github.com/kubernetes/autoscaler), licensed under the Apache License 2.0.
+No code from it is included.
